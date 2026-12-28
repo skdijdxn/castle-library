@@ -57,7 +57,7 @@
   let blankMat, blankN;
   R.layout = books => {
     if (!R.ok) return;
-    const by = { fav: [], next: [], read: [], want: [], reading: [] };
+    const by = { fav: [], next: [], read: [], want: [], reading: [], stack: [] };
     [...books].sort(Lib.byAuthor).forEach(b => by[Lib.placeOf(b)].push(b));
     const packRows = (list, k = 1) => { const rows = [[]]; let x = 0; for (const b of list) { const w = dims(b).t * k + .004; if (x + w > USABLE) { rows.push([]); x = 0; } rows[rows.length - 1].push([b, x + w / 2, k]); x += w; } return list.length ? rows : []; };
     const chunks = { read: [], want: [] };
@@ -109,6 +109,15 @@
       addBook('reading', M, x + .004, s.table.y, .1);
       [-1, 1].forEach(q => { const m = new THREE.Mesh(new THREE.BoxGeometry(.06, .3, .28), mats.trim), o = new THREE.Mesh(new THREE.SphereGeometry(.055, 16, 12), mats.brass); m.position.set(s.table.x + q * (full / 2 + .045), s.table.y + .15, s.table.z + .09); o.position.copy(m.position); o.position.y += .2; m.castShadow = o.castShadow = true; booksGroup.add(m, o); });
     }
+    { // the monthly stacks, lying flat, spines out
+      const s = stations.stack, M = at(s.table.x, 0, s.table.z), pile = [...books].filter(b => b.stack);
+      Lib.months().forEach((month, i) => {
+        const mine = pile.filter(b => b.stack === month), x = (i - 1) * .61, tall = mine.reduce((a, b) => a + dims(b).t, 0), k = Math.min(1, 1.25 / (tall || 1)); let y = s.table.y;
+        mine.forEach(b => { const d = dims(b), w = d.t * k; items.push({ b, M, x: x + (T.hash(b.id) % 11 - 5) * .004, y: y + w / 2, z: .27 - d.d / 2 - (T.hash(b.id) % 7) * .004, w: w - .002, h: d.h, d: d.d, n: s.n, s: 0, flat: 1 }); y += w; });
+        blanks.push({ M, x, y: y + .06, z: .1, w: .12, h: .53, d: .34, c: 16, add: 'stack:' + month, flat: 1 });
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(.54, .101), new THREE.MeshStandardMaterial({ map: tex(T.sign(Lib.monthName(month))), transparent: true, emissive: '#5a3310', emissiveIntensity: .7, roughness: .5 })); m.userData.own = true; m.position.set(s.table.x + x, .315, s.table.z + .335); booksGroup.add(m);
+      });
+    }
     for (const [k, b] of Object.entries(P)) if (b.p.length) booksGroup.add(b.mesh(mats[k]));
 
     const geo = bookGeo(), mk = (mat, list, cellOf) => {
@@ -134,7 +143,7 @@
   const goal = { p: null, q: null, fov: 55 }, SENS = {};
   const aspect = () => el.clientWidth / Math.max(1, el.clientHeight);
   function clampFocus() {
-    const S = stations[focus.place], span = (S.bays - 1) * PITCH, e = S.place === 'reading' ? .7 : BAYW / 2 - .1;
+    const S = stations[focus.place], span = (S.bays - 1) * PITCH, e = S.table ? (S.place === 'stack' ? .95 : .7) : BAYW / 2 - .1;
     const lo = S.dir < 0 ? -span - e : -e, hi = S.dir < 0 ? e : span + e;
     const half = Math.min((hi - lo) / 2, focus.w / 2 - .15);
     focus.s = Math.max(lo + half, Math.min(hi - half, focus.s)); focus.y = Math.max(S.y0, Math.min(S.y1, focus.y)); focus.w = Math.max(.7, Math.min(3.6, focus.w));
@@ -149,7 +158,7 @@
       const S = stations[focus.place]; goal.fov = 50;
       const d = Math.min(4.6, focus.w / (2 * Math.tan(25 * Math.PI / 180) * aspect()));
       const c = S.o.clone().addScaledVector(S.r, focus.s).addScaledVector(S.n, S.face); c.y = focus.y;
-      goal.p.copy(c).addScaledVector(S.n, d); goal.p.y += S.place === 'reading' ? .35 : .04;
+      goal.p.copy(c).addScaledVector(S.n, d); goal.p.y += S.table ? S.table.lift : .04;
       goal.q.setFromRotationMatrix(M.lookAt(goal.p, c, up));
     }
     R.dirty = true;
@@ -159,11 +168,11 @@
     if (!R.ok) return;
     if (!place || place === 'hall') { focus = null; look.yaw = look.pitch = 0; }
     else {
-      const S = stations[place], tall = aspect() < 1; let s = 0, y = place === 'reading' ? 1.1 : firstY(place) - (tall ? .4 : .17);
+      const S = stations[place], tall = aspect() < 1; let s = 0, y = S.table ? S.table.look : firstY(place) - (tall ? .4 : .17);
       if (opt.bay != null) s = S.dir * Math.min(opt.bay, S.bays - 1) * PITCH; else if (S.dir < 0) s = -(S.bays - 1) * PITCH;
-      let w = tall ? 1.35 : Math.min(3.1, 1.75 * aspect()); if (place === 'reading') w = tall ? 1.7 : 2.7;
-      const it = opt.book && itemById.get(opt.book); if (it) { s = it.x + (S.dir * (S.dir ? bayOf(it, S) : 0)); y = it.y; if (place === 'reading') y = 1.1; w = Math.min(w, 2.2); }
-      else if (tall && place !== 'reading') s -= .6; if (place === 'reading' && !it) y = 1.12;
+      let w = tall ? 1.35 : Math.min(3.1, 1.75 * aspect()); if (S.table) w = S.table.w[+tall];
+      const it = opt.book && itemById.get(opt.book); if (it) { s = it.x + (S.dir * (S.dir ? bayOf(it, S) : 0)); y = it.y; if (S.table) y = S.table.look; else w = Math.min(w, 2.2); }
+      else if (tall && !S.table) s -= .6;
       focus = { place, s, y, w }; clampFocus();
     }
     aim(); if (calm) snap(); cb.move(focus ? focus.place : 'hall'); cb.pan(R.shelf());

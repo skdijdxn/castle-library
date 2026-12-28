@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2b130f">
+<meta name="theme-color" content="#0b2b20">
 <title>The Castle Library</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%237d1f2b' d='M4 30V8h4v4h4V8h8v4h4V8h4v22z'/%3E%3Cpath fill='%23f0cf86' d='M12 30v-8a4 4 0 0 1 8 0v8z'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230c5a41' d='M4 30V8h4v4h4V8h8v4h4V8h4v22z'/%3E%3Cpath fill='%23f0cf86' d='M12 30v-8a4 4 0 0 1 8 0v8z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -25,6 +25,7 @@
     <button id="openSearch" class="find"></button>
     <button id="openImport"></button>
     <button id="openList"></button>
+    <button id="openLog"></button>
   </div>
   <button id="openMe" aria-label="Your profile"><span class="me"></span><span class="who">Guest</span></button>
 </header>
@@ -67,8 +68,16 @@
     <input id="lq" type="search" placeholder="Filter by title or author" aria-label="Filter by title or author" autocomplete="off">
     <select id="lSort" aria-label="Sort by"><option value="author">By author</option><option value="title">By title</option><option value="rating">Highest rated</option><option value="finished">Recently finished</option><option value="added">Recently added</option></select>
   </div>
-  <div id="lShelf" role="group" aria-label="Shelf"></div>
+  <div id="lShelf" class="chips" role="group" aria-label="Shelf"></div>
   <div id="rows"></div>
+</dialog>
+
+<dialog id="log" class="sheet wide" aria-labelledby="oH">
+  <div class="bar"><h2 id="oH">Reading log</h2><button class="close">Close</button></div>
+  <div id="gYears" class="chips" role="group" aria-label="Year"></div>
+  <div class="tally"><p id="gCount"></p><div class="goal"><label for="gGoal" id="gGoalL">Goal</label><input id="gGoal" type="number" min="0" max="9999" inputmode="numeric" placeholder="0"><div id="gBar"><i></i></div><span id="gLeft"></span></div></div>
+  <div id="gChart"></div>
+  <div id="gRows"></div>
 </dialog>
 
 <dialog id="import" class="sheet" aria-labelledby="gH">

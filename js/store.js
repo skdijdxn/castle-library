@@ -11,8 +11,9 @@ window.Lib = window.Lib || {};
   };
 
   const str = v => (v == null ? '' : String(v));
-  const blank = () => ({ name: '', profile: { name: '', icon: 'crown', color: '#7d1f2b', photo: '' }, books: [] });
-  const cleanProfile = p => ({ name: str(p?.name).trim().slice(0, 24), icon: /^[a-z]+$/.test(str(p?.icon)) ? p.icon : 'crown', color: /^#[0-9a-f]{6}$/i.test(str(p?.color)) ? p.color : '#7d1f2b', photo: /^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(str(p?.photo)) ? p.photo : '' });
+  const blank = () => ({ name: '', profile: { name: '', icon: 'crown', color: '#0c5a41', photo: '' }, goals: {}, books: [] });
+  const cleanGoals = g => Object.fromEntries(Object.entries(g && typeof g === 'object' ? g : {}).filter(([y, n]) => /^\d{4}$/.test(y) && +n > 0).map(([y, n]) => [y, Math.min(9999, Math.round(+n))]));
+  const cleanProfile = p => ({ name: str(p?.name).trim().slice(0, 24), icon: /^[a-z]+$/.test(str(p?.icon)) ? p.icon : 'crown', color: /^#[0-9a-f]{6}$/i.test(str(p?.color)) ? p.color : '#0c5a41', photo: /^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(str(p?.photo)) ? p.photo : '' });
   let data = blank();
   const listeners = [];
 
@@ -34,6 +35,8 @@ window.Lib = window.Lib || {};
       review: str(b.review),
       started: str(b.started), finished: str(b.finished),
       page: num(b.page), added: str(b.added) || Lib.today(),
+      stack: /^\d{4}-\d\d$/.test(str(b.stack)) && b.status !== 'read' ? b.stack : '',
+      past: Array.isArray(b.past) ? b.past.map(str).filter(d => /^\d{4}-\d\d-\d\d$/.test(d)) : [], // earlier finish dates, for rereads
       grId: str(b.grId).replace(/\D/g, ''), tags: Array.isArray(b.tags) ? b.tags.map(str) : [],
     };
   }
@@ -42,6 +45,10 @@ window.Lib = window.Lib || {};
     const d = new Date(), p = n => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   };
+
+  // This month and the next two, as 2027-01
+  Lib.months = () => { const [y, m] = Lib.today().split('-').map(Number); return [0, 1, 2].map(i => `${y + Math.floor((m - 1 + i) / 12)}-${String((m - 1 + i) % 12 + 1).padStart(2, '0')}`); };
+  Lib.monthName = s => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+s.slice(5, 7) - 1];
 
   // Same book, even when one title has a subtitle or series in brackets.
   const flat = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -59,7 +66,9 @@ window.Lib = window.Lib || {};
     load() {
       try {
         const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
-        if (raw && Array.isArray(raw.books)) data = { name: str(raw.name) === 'The Castle Library' ? '' : str(raw.name), profile: cleanProfile(raw.profile), books: raw.books.map(clean) };
+        if (raw && Array.isArray(raw.books)) data = { name: str(raw.name) === 'The Castle Library' ? '' : str(raw.name), profile: cleanProfile(raw.profile?.name || raw.profile?.photo ? raw.profile : { ...raw.profile, color: raw.profile?.color === '#7d1f2b' ? '' : raw.profile?.color }), goals: cleanGoals(raw.goals), books: raw.books.map(clean) };
+        // Books left over from a past month move on to this month's stack
+        const now = Lib.months()[0]; let moved = 0; data.books.forEach(b => { if (b.stack && b.stack < now) { b.stack = now; moved++; } }); if (moved) this.save(true);
       } catch (e) { console.warn('Could not read saved books', e); }
     },
     save(quiet) {
@@ -69,6 +78,11 @@ window.Lib = window.Lib || {};
       return ok;
     },
     onChange(f) { listeners.push(f); },
+
+    goal: y => data.goals[y] || 0,
+    setGoal(y, n) { data.goals = cleanGoals({ ...data.goals, [y]: n }); return this.save(true); },
+    // Every finish, newest first. A book read twice counts twice.
+    get log() { return data.books.flatMap(b => [...(b.status === 'read' && b.finished ? [b.finished] : []), ...b.past].map(date => ({ b, date }))).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)); },
 
     byId: id => data.books.find(b => b.id === id),
     find: b => { const k = keyOf(b); return data.books.find(x => (b.grId && x.grId === b.grId) || keyOf(x) === k); },
@@ -87,6 +101,8 @@ window.Lib = window.Lib || {};
           for (const k of ['series', 'year', 'pages', 'isbn', 'cover', 'rating', 'review', 'started', 'finished', 'grId'])
             if (!old[k] && n[k]) old[k] = n[k];
           if (!old.tags.length) old.tags = n.tags;
+          if (!old.past.length) old.past = n.past;
+          if (!old.stack && old.status !== 'read') old.stack = n.stack;
           updated++;
         } else {
           data.books.push(n); added++;
@@ -101,6 +117,7 @@ window.Lib = window.Lib || {};
     restore(text) {
       const raw = JSON.parse(text);
       if (!raw || !Array.isArray(raw.books)) throw new Error('not a backup');
+      data.goals = { ...cleanGoals(raw.goals), ...data.goals };
       if (!data.profile.name && raw.profile) data.profile = cleanProfile(raw.profile);
       if (!data.name && raw.name && raw.name !== 'The Castle Library') data.name = str(raw.name).slice(0, 40);
       return this.merge(raw.books);
@@ -111,8 +128,8 @@ window.Lib = window.Lib || {};
   Lib.readList = text => text.split(/\r?\n/).map(l => l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean).map(l => { const m = /^(.+)\s+by\s+(.+)$/i.exec(l) || /^(.+?)\s+[-–—]\s+(.+)$/.exec(l) || /^(.+?)\t+(.+)$/.exec(l); return m ? { title: m[1].trim(), author: m[2].trim() } : { title: l, author: '' }; });
 
   // Where a book physically stands in the room.
-  Lib.placeOf = b => (b.fav ? 'fav' : b.status);
-  Lib.placeName = p => (p === 'fav' ? 'Favorites' : Lib.SHELVES[p]);
+  Lib.placeOf = b => (b.stack ? 'stack' : b.fav ? 'fav' : b.status);
+  Lib.placeName = p => (p === 'stack' ? 'My stack' : p === 'fav' ? 'Favorites' : Lib.SHELVES[p]);
   Lib.byAuthor = (a, b) => Lib.surname(a.author).localeCompare(Lib.surname(b.author)) || a.author.localeCompare(b.author) || a.title.localeCompare(b.title);
   Lib.matches = (b, q) => { const hay = flat(`${b.title} ${b.author} ${b.series}`); return flat(q).split(/\s+/).every(w => hay.includes(w)); };
 })();

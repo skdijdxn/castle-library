@@ -96,9 +96,9 @@
       g.restore();
     }
     { // the bright one that says what it does
-      g.save(); g.translate(16 * W, 0); g.fillStyle = '#f3cf7c'; g.fillRect(0, 0, W, H); g.fillStyle = '#7d1f2b'; [.05, .93].forEach(y => g.fillRect(0, H * y, W, 7));
+      g.save(); g.translate(16 * W, 0); g.fillStyle = '#f3cf7c'; g.fillRect(0, 0, W, H); g.fillStyle = '#0c5a41'; [.05, .93].forEach(y => g.fillRect(0, H * y, W, 7));
       g.beginPath(); g.ellipse(W / 2, H * .17, 30, 34, 0, 0, 7); g.fill(); g.fillStyle = '#fff4d6'; g.fillRect(W / 2 - 17, H * .17 - 5, 34, 10); g.fillRect(W / 2 - 5, H * .17 - 19, 10, 38);
-      g.fillStyle = '#5c1420'; g.translate(W / 2, H * .27); g.rotate(Math.PI / 2); g.textBaseline = 'middle'; g.font = '700 58px "Alegreya Sans"'; g.fillText('Add a book', 0, 3, H * .62); g.restore();
+      g.fillStyle = '#07412e'; g.translate(W / 2, H * .27); g.rotate(Math.PI / 2); g.textBaseline = 'middle'; g.font = '700 58px "Alegreya Sans"'; g.fillText('Add a book', 0, 3, H * .62); g.restore();
       g.fillStyle = '#e8d9b4'; g.fillRect(16 * W, 0, W, H * .02);
     }
     return { canvas: c, n: N };
@@ -170,13 +170,13 @@
   T.embers = () => { const [c, g] = make(256, 256); g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256); const im = noise().getContext('2d').getImageData(0, 0, 256, 256), o = g.getImageData(0, 0, 256, 256); for (let i = 0; i < im.data.length; i += 4) { const v = Math.max(0, 1 - Math.abs(im.data[i] - 128) / 16) ** 2 * 255; o.data[i] = o.data[i + 1] = o.data[i + 2] = v; } g.putImageData(o, 0, 0); return c; };
   T.windowPool = w => { const [s, q] = make(24, 32); q.drawImage(w, 0, 0, 24, 32); const [c, g] = make(192, 256); g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, 192, 256); g.globalCompositeOperation = 'destination-in'; g.save(); g.scale(1, 256 / 192); const f = g.createRadialGradient(96, 96, 10, 96, 96, 96); f.addColorStop(0, '#000'); f.addColorStop(.5, 'rgba(0,0,0,.7)'); f.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = f; g.fillRect(0, 0, 192, 192); g.restore(); return c; };
   T.rug = () => {
-    const W = 512, H = 1024, [c, g] = make(W, H), r = rng(4); g.fillStyle = '#6d1522'; g.fillRect(0, 0, W, H);
+    const W = 512, H = 1024, [c, g] = make(W, H), r = rng(4); g.fillStyle = '#025244'; g.fillRect(0, 0, W, H);
     const box = (i, col, lw) => { g.strokeStyle = col; g.lineWidth = lw; g.strokeRect(i, i, W - 2 * i, H - 2 * i); };
-    box(12, '#d3a24c', 8); box(38, '#1d3a4c', 34); box(62, '#d3a24c', 5); box(76, '#8f2a30', 6);
+    box(12, '#d3a24c', 8); box(38, '#04281f', 34); box(62, '#d3a24c', 5); box(76, '#0f7d66', 6);
     g.fillStyle = '#d9b266'; for (let y = 38; y < H - 20; y += 34) [38, W - 38].forEach(x => { g.save(); g.translate(x, y); g.rotate(Math.PI / 4); g.fillRect(-6, -6, 12, 12); g.restore(); });
     for (let x = 72; x < W - 40; x += 34) [38, H - 38].forEach(y => { g.save(); g.translate(x, y); g.rotate(Math.PI / 4); g.fillRect(-6, -6, 12, 12); g.restore(); });
     for (let k = 0; k < 3; k++) { const y = H * (.22 + k * .28); g.save(); g.translate(W / 2, y);
-      for (const [s, col] of [[118, '#d3a24c'], [106, '#1d3a4c'], [78, '#d3a24c'], [70, '#7d1b27'], [34, '#e5c983']]) { g.fillStyle = col; g.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, q = i % 2 ? s * .72 : s; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.fill(); } g.restore(); }
+      for (const [s, col] of [[118, '#d3a24c'], [106, '#04281f'], [78, '#d3a24c'], [70, '#066a56'], [34, '#e5c983']]) { g.fillStyle = col; g.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, q = i % 2 ? s * .72 : s; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.fill(); } g.restore(); }
     for (let i = 0; i < H; i += 3) { g.fillStyle = `rgba(0,0,0,${.05 + r() * .08})`; g.fillRect(0, i, W, 1); } return c;
   };
 
@@ -219,7 +219,7 @@
     return c;
   };
   T.sign = (text, sub) => {
-    const [c, g] = make(768, 144); g.fillStyle = '#2b150c'; g.beginPath(); g.roundRect(0, 0, 768, 144, 20); g.fill(); g.strokeStyle = '#d9ac57'; g.lineWidth = 5; g.beginPath(); g.roundRect(9, 9, 750, 126, 14); g.stroke();
+    const [c, g] = make(768, 144); g.fillStyle = '#0a2a1f'; g.beginPath(); g.roundRect(0, 0, 768, 144, 20); g.fill(); g.strokeStyle = '#d9ac57'; g.lineWidth = 5; g.beginPath(); g.roundRect(9, 9, 750, 126, 14); g.stroke();
     g.fillStyle = '#f4d591'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '600 92px "Grenze Gotisch"';
     let t = text; if (sub) { const a = g.measureText(text).width; g.font = '500 48px "Alegreya Sans"'; const b = g.measureText(sub).width, x = 384 - (a + b + 30) / 2; g.textAlign = 'left'; g.fillText(sub, x + a + 30, 80); g.font = '600 92px "Grenze Gotisch"'; g.fillText(t, x, 70); } else g.fillText(t, 384, 70, 710);
     return c;

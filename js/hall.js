@@ -65,7 +65,8 @@
     mats.black = new THREE.MeshBasicMaterial({ color: '#120806' });
     mats.iron = S({ color: '#26221f', metalness: .7, roughness: .5, envMapIntensity: 1 }); mats.brass = S({ color: '#d9a03f', metalness: .95, roughness: .28, envMapIntensity: 1.5 });
     mats.wax = S({ color: '#f6e8c6', emissive: '#a0601c', emissiveIntensity: .55, roughness: .5 });
-    mats.velvet = S({ color: '#7e1a2f', bumpMap: weave, bumpScale: 1.2, roughness: .8 }); mats.velvetLight = S({ color: '#9b2f43', bumpMap: weave, bumpScale: 1.2, roughness: .8 });
+    mats.velvet = S({ color: '#065a4a', bumpMap: weave, bumpScale: 1.2, roughness: .8 }); mats.velvetLight = S({ color: '#0d725c', bumpMap: weave, bumpScale: 1.2, roughness: .8 });
+    mats.nose = S({ color: '#b5636a' });
     mats.pillow = S({ color: '#c79a45', bumpMap: weave, bumpScale: 2 }); mats.knit = S({ color: '#e6d8bd', bumpMap: weave, bumpScale: 5, side: THREE.DoubleSide });
     mats.cat = S({ map: tex(T.fur()), roughness: 1, envMapIntensity: .15 }); mats.catLight = S({ color: '#f4dcb8', roughness: 1 }); mats.ink = S({ color: '#3a1d12' });
     mats.leaf = S({ color: '#4f7a3a', roughness: .6, side: THREE.DoubleSide }); mats.clay = S({ color: '#b5623c' }); mats.china = S({ color: '#e9e2d0', roughness: .25, envMapIntensity: 1 }); mats.blue = S({ color: '#2f6277', roughness: .3, envMapIntensity: 1 });
@@ -125,14 +126,14 @@
 
   function sleepingCat() {
     const g = new THREE.Group(), ball = (r, x, y, z, sx, sy, sz, m = mats.cat, rz = 0) => { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 20), m); b.position.set(x, y, z); b.scale.set(sx, sy, sz); b.rotation.z = rz; b.castShadow = b.receiveShadow = true; g.add(b); return b; };
-    const cushion = new THREE.Mesh(lathe([[0, 0], [.34, 0], [.42, .035], [.43, .07], [.38, .115], [.2, .095], [0, .09]], 32), mats.blue); cushion.castShadow = cushion.receiveShadow = true; g.add(cushion);
+    const cushion = new THREE.Mesh(lathe([[0, 0], [.34, 0], [.42, .035], [.43, .07], [.38, .115], [.2, .095], [0, .09]], 32), mats.pillow); cushion.castShadow = cushion.receiveShadow = true; g.add(cushion);
     ball(.2, -.02, .2, -.02, 1.4, .72, 1.05); ball(.15, -.18, .2, .02, 1, .9, 1.15); ball(.13, .1, .2, -.04, 1.1, .9, 1.1);
     const head = new THREE.Group(); head.position.set(.2, .2, .13); head.rotation.set(.15, .35, -.16); g.add(head);
     const hb = (r, x, y, z, sx, sy, sz, m) => { const b = ball(r, 0, 0, 0, sx, sy, sz, m); g.remove(b); b.position.set(x, y, z); head.add(b); };
-    hb(.105, 0, 0, 0, 1.12, .92, 1, mats.cat); hb(.045, -.024, -.03, .086, 1, .72, .8, mats.catLight); hb(.045, .024, -.03, .086, 1, .72, .8, mats.catLight); hb(.012, 0, -.012, .122, 1.3, .8, .8, mats.velvetLight);
+    hb(.105, 0, 0, 0, 1.12, .92, 1, mats.cat); hb(.045, -.024, -.03, .086, 1, .72, .8, mats.catLight); hb(.045, .024, -.03, .086, 1, .72, .8, mats.catLight); hb(.012, 0, -.012, .122, 1.3, .8, .8, mats.nose);
     [-1, 1].forEach(s => {
       const e = new THREE.Mesh(new THREE.ConeGeometry(.042, .085, 14), mats.cat); e.scale.z = .5; e.position.set(s * .066, .1, 0); e.rotation.z = -s * .3; e.castShadow = true; head.add(e);
-      const inn = new THREE.Mesh(new THREE.ConeGeometry(.024, .055, 10), mats.velvetLight); inn.scale.z = .3; inn.position.set(s * .066, .092, .016); inn.rotation.z = -s * .3; head.add(inn);
+      const inn = new THREE.Mesh(new THREE.ConeGeometry(.024, .055, 10), mats.nose); inn.scale.z = .3; inn.position.set(s * .066, .092, .016); inn.rotation.z = -s * .3; head.add(inn);
       const eye = new THREE.Mesh(new THREE.TorusGeometry(.019, .0042, 6, 12, Math.PI), mats.ink); eye.rotation.z = Math.PI; eye.position.set(s * .045, .02, .097); eye.rotation.y = s * .35; head.add(eye);
     });
     ball(.045, .1, .13, .2, 1.7, .65, .9, mats.catLight);
@@ -182,7 +183,7 @@
         [[0, .15], [.13, .075], [-.13, .075]].forEach(([dz, r]) => { const g = cyl(r, r, SPRING - .9, 14), U = g.attributes.uv; for (let k = 0; k < U.count; k++) U.setY(k, U.getY(k) * 5); trim.add(g, at(x - (dz ? s * .08 : 0), SPRING / 2, z + dz)); });
         trim.box(.6, .3, .5, x, .15, z).add(lathe([[.27, 0], [.27, .06], [.22, .1], [.24, .15], [.2, .2], [.17, .24]], 16), at(x, .3, z)); trim.add(lathe([[.16, 0], [.2, .04], [.17, .08], [.19, .2], [.27, .34], [.28, .38]], 16), at(x, SPRING - .62, z)); trim.box(.62, .16, .54, x, SPRING - .16, z);
         const sx = s * (HALF - .78); iron.box(.3, .025, .03, s * (HALF - .62), 2.72, z).box(.03, .26, .03, s * (HALF - .49), 2.66, z); const cu = new THREE.TorusGeometry(.07, .01, 6, 14, 4.2); iron.add(cu, at(s * (HALF - .6), 2.63, z)); brass.add(lathe([[0, 0], [.03, .005], [.07, .035], [.075, .05], [.03, .045], [0, .045]]), at(sx, 2.73, z)); candle(sx, 2.77, z, .2);
-        if (c) { const bg = new THREE.PlaneGeometry(.46, 1.15, 10, 4), P = bg.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, Math.sin(P.getX(i) * 22 + c) * .018 * (1 - P.getY(i))); bg.computeVertexNormals(); const b = new THREE.Mesh(bg, new THREE.MeshStandardMaterial({ map: tex(T.banner((c + (s > 0)) % 2 ? '#7d1f2b' : '#1f4a5c', c)), alphaTest: .5, side: THREE.DoubleSide, roughness: .9 })); b.userData.own = true; b.castShadow = true; b.position.set(s * (HALF - .58), 4.2, z); b.rotation.y = -s * Math.PI / 2; hall.add(b); const rod = cyl(.014, .014, .56, 8); rod.rotateX(Math.PI / 2); brass.add(rod, at(s * (HALF - .58), 4.78, z)); }
+        if (c) { const bg = new THREE.PlaneGeometry(.46, 1.15, 10, 4), P = bg.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, Math.sin(P.getX(i) * 22 + c) * .018 * (1 - P.getY(i))); bg.computeVertexNormals(); const b = new THREE.Mesh(bg, new THREE.MeshStandardMaterial({ map: tex(T.banner((c + (s > 0)) % 2 ? '#07624e' : '#073f34', c)), alphaTest: .5, side: THREE.DoubleSide, roughness: .9 })); b.userData.own = true; b.castShadow = true; b.position.set(s * (HALF - .58), 4.2, z); b.rotation.y = -s * Math.PI / 2; hall.add(b); const rod = cyl(.014, .014, .56, 8); rod.rotateX(Math.PI / 2); brass.add(rod, at(s * (HALF - .58), 4.78, z)); }
       });
     }
 
@@ -232,6 +233,9 @@
     { const top = pad(2.6, .98, .08, .06, .025); top.rotateX(-Math.PI / 2); const U = top.attributes.uv; for (let k = 0; k < U.count; k++) U.setXY(k, U.getX(k) * .9, U.getY(k) * .9); wood.add(top, at(tx, .8, tz)); }
     wood.box(2.34, .12, .78, tx, .7, tz).box(1.95, .05, .1, tx, .2, tz); brass.add(new THREE.SphereGeometry(.024, 10, 8), at(tx - .5, .7, tz + .4)).add(new THREE.SphereGeometry(.024, 10, 8), at(tx + .5, .7, tz + .4)); [-.5, .5].forEach(x => wood.box(.7, .08, .02, tx + x, .7, tz + .39));
     [-1.02, 1.02].forEach(x => { [-.3, .3].forEach(z => wood.add(lathe([[0, 0], [.05, 0], [.055, .05], [.035, .08], [.05, .14], [.032, .2], [.055, .32], [.06, .42], [.03, .5], [.05, .54], [.05, .66], [0, .66]], 14), at(tx + x, 0, tz + z))); wood.box(.07, .06, .6, tx + x, .2, tz); });
+    // the bench that holds her monthly stacks
+    const bx = -.72, bz = 5.75, bt = .42; shade(bx, bz, 2.6, 1.3);
+    { const top = pad(1.92, .62, .07, .05, .022); top.rotateX(-Math.PI / 2); const U = top.attributes.uv; for (let k = 0; k < U.count; k++) U.setXY(k, U.getX(k) * .9, U.getY(k) * .9); wood.add(top, at(bx, bt - .035, bz)); wood.box(1.7, .13, .05, bx, .31, bz + .22).box(1.7, .13, .05, bx, .31, bz - .22).box(1.5, .04, .05, bx, .12, bz); [-.8, .8].forEach(x => { [-.21, .21].forEach(z => wood.add(lathe([[0, 0], [.035, 0], [.045, .05], [.028, .09], [.045, .17], [.03, .23], [.045, .28], [.045, .36], [0, .36]], 14), at(bx + x, 0, bz + z))); wood.box(.05, .04, .42, bx + x, .12, bz); }); }
     const stick = (x, y, z, h, c) => { brass.add(lathe([[0, 0], [.085, 0], [.09, .012], [.03, .03], [.018, .06], [.03, h * .4], [.016, h * .55], [.024, h * .8], [.06, h - .015], [.062, h], [0, h]], 20), at(x, y, z)); candle(x, y + h, z, c); };
     stick(tx + 1.1, .84, tz - .15, .26, .2); stick(tx - 1.12, .84, tz - .22, .16, .15); stick(tx - .98, .84, tz + .04, .1, .11);
     // an open book and a cup of tea by the chair
@@ -254,9 +258,10 @@
 
     // where a click walks you over
     const hit = (g, m, place, bay) => { const h = new THREE.Mesh(g, mats.black); h.visible = false; h.applyMatrix4(m); h.userData = { place, bay }; hall.add(h); h.updateMatrixWorld(); out.hits.push(h); };
-    out.bays.forEach(b => hit(new THREE.BoxGeometry(BAYW, 5.6, .52), on(b.M, at(0, 2.8, .26)), b.place, b.i)); hit(new THREE.BoxGeometry(2.6, 1.6, 1), at(tx, .8, tz), 'reading');
+    out.bays.forEach(b => hit(new THREE.BoxGeometry(BAYW, 5.6, .52), on(b.M, at(0, 2.8, .26)), b.place, b.i)); hit(new THREE.BoxGeometry(2.6, 1.6, 1), at(tx, .8, tz), 'reading'); hit(new THREE.BoxGeometry(2.0, 1.1, .7), at(bx, .55, bz), 'stack');
     const S = (kind, place) => { const f = H.frame(kind, 0); return { place, o: f.o, r: f.r, n: f.n, face: H.FACE, y0: 1, y1: 4.7, bays: 1, dir: kind === 'L' ? -1 : 1 }; };
-    out.stations = { fav: S('F', 'fav'), next: S('N', 'next'), read: S('L', 'read'), want: S('R', 'want'), reading: { place: 'reading', o: new THREE.Vector3(tx, 0, tz), r: new THREE.Vector3(1, 0, 0), n: new THREE.Vector3(0, 0, 1), face: .3, y0: .95, y1: 1.5, bays: 1, dir: 1, table: { x: tx, y: .842, z: tz } } };
+    out.stations = { fav: S('F', 'fav'), next: S('N', 'next'), read: S('L', 'read'), want: S('R', 'want'), reading: { place: 'reading', o: new THREE.Vector3(tx, 0, tz), r: new THREE.Vector3(1, 0, 0), n: new THREE.Vector3(0, 0, 1), face: .3, y0: .95, y1: 1.5, bays: 1, dir: 1, table: { x: tx, y: .842, z: tz, look: 1.1, lift: .35, w: [2.7, 1.7] } },
+      stack: { place: 'stack', o: new THREE.Vector3(bx, 0, bz), r: new THREE.Vector3(1, 0, 0), n: new THREE.Vector3(0, 0, 1), face: .3, y0: .5, y1: 1.5, bays: 1, dir: 1, table: { x: bx, y: bt, z: bz, look: .78, lift: .3, w: [2.6, 2.0] } } };
     return out;
   };
 })();

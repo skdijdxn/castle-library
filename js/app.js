@@ -6,18 +6,19 @@
     for (const [k, v] of Object.entries(props)) { if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v); }
     e.append(...kids.flat().filter(k => k != null && k !== false)); return e;
   };
-  const PLACES = [['hall', 'The hall'], ['reading', 'Reading now'], ['next', 'To be read'], ['fav', 'Favorites'], ['read', 'Finished'], ['want', 'Want to read']];
+  const PLACES = [['hall', 'The hall'], ['stack', 'My stack'], ['reading', 'Reading now'], ['next', 'To be read'], ['fav', 'Favorites'], ['read', 'Finished'], ['want', 'Want to read']];
   const ICON = {
     hall: '<path d="M3 21V9h3v2h3V7h2V4h2v3h2v4h3V9h3v12z"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/>', reading: '<path d="M12 6.500C9 4.500 6 4.500 3 5v14c3-.5 6-.5 9 1.500 3-2 6-2 9-1.500V5c-3-.5-6-.5-9 1.500zM12 6.500v14"/>',
     next: '<path d="M7 3h10v18l-5-4.500L7 21z"/>', fav: '<path d="M12 20S4 14.500 4 8.800A4.300 4.300 0 0 1 12 6.700a4.300 4.300 0 0 1 8 2.100C20 14.500 12 20 12 20z"/>', read: '<circle cx="12" cy="12" r="9"/><path d="m8 12.500 2.800 2.800L16.500 9"/>',
     want: '<path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z"/>', search: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 21 21"/>', import: '<path d="M12 3v11m0 0-4-4m4 4 4-4M4 16v4h16v-4"/>',
+    stack: '<path d="M4 16h16v4H4zM6 11h13v5H6zM4.500 6H17v5H4.500z"/>', log: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
     list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', left: '<path d="m15 5-7 7 7 7"/>', right: '<path d="m9 5 7 7-7 7"/>',
     crown: '<path d="M3 8l4.500 4L12 5l4.500 7L21 8l-2 11H5z"/>', cat: '<path d="M5 20c-1.500-3-1.500-9 0-15l4 3.500h6L19 5c1.500 6 1.500 12 0 15z"/><path d="M9 13v1M15 13v1M11 17h2"/>', book: '<path d="M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM4 18a2 2 0 0 1 2-2h13"/>', moon: '<path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/>', rose: '<circle cx="12" cy="9" r="5.500"/><path d="M12 9a2 2 0 1 1 2-2c0 2.500-2 4-4.500 3.500M12 14.500V22M12 19c2 0 4-1 5-3M12 20.500c-2 0-3.500-.8-4.500-2.500"/>', shield: '<path d="M12 3l8 2.500V12c0 5-3.500 7.500-8 9.500C7.500 19.500 4 17 4 12V5.500zM12 3v18M4 11h16"/>',
   };
   const icon = n => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[n] || ICON.crown}</svg>`; return t.content.firstChild; };
-  const ABOUT = { reading: "The books you're in the middle of", next: "The ones you can't wait to start", fav: 'Books you love most', read: 'Everything you have read', want: 'Books that sound good, for someday' };
+  const ABOUT = { stack: 'Up next, month by month. Finish one and it goes back on the shelf.', reading: "The books you're in the middle of", next: "The ones you can't wait to start", fav: 'Books you love most', read: 'Everything you have read', want: 'Books that sound good, for someday' };
   document.querySelectorAll('[data-i]').forEach(e => e.append(icon(e.dataset.i)));
-  $('openSearch').append(icon('search'), h('span', {}, 'Find ', h('span', { className: 'lg' }, 'or add '), 'a book')); $('openImport').append(icon('import'), 'Import'); $('openList').append(icon('list'), 'My books'); $('back').append(icon('hall'), 'Back to the hall'); $('prevB').append(icon('left')); $('nextB').append(icon('right'));
+  $('openSearch').append(icon('search'), h('span', {}, 'Find ', h('span', { className: 'lg' }, 'or add '), h('span', { className: 'wd' }, 'a book'))); $('openImport').append(icon('import'), 'Import'); $('openList').append(icon('list'), h('span', { className: 'wd' }, 'My books'), h('span', { className: 'sm' }, 'Books')); $('openLog').append(icon('log'), h('span', { className: 'lg' }, 'Reading log'), h('span', { className: 'md' }, 'Log')); $('back').append(icon('hall'), 'Back to the hall'); $('prevB').append(icon('left')); $('nextB').append(icon('right'));
   const plural = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? '' : 's'}`;
 
   /* ---------- little message ---------- */
@@ -50,9 +51,9 @@
   function signs(s) { // the card that says which shelf this is
     const w = $('where'); w.hidden = $('back').hidden = !s; $('hint').hidden = true; if (!s) return;
     const n = store.books.filter(b => Lib.placeOf(b) === s.place).length; w.querySelector('h2').textContent = Lib.placeName(s.place);
-    w.querySelector('p').textContent = n ? ABOUT[s.place] : { fav: 'Empty for now. Open a book and press the heart.', next: "Empty for now. Open a book you can't wait for and choose To be read." }[s.place] || 'Empty for now. Press the gold book to add one.';
+    w.querySelector('p').textContent = n ? ABOUT[s.place] : { fav: 'Empty for now. Open a book and press the heart.', stack: 'Pick the books you want to read soon. Press a gold book to add to that month.', next: "Empty for now. Open a book you can't wait for and choose To be read." }[s.place] || 'Empty for now. Press the gold book to add one.';
     const t = w.querySelector('.turn'); t.hidden = s.of < 2; t.querySelector('span').replaceChildren(h('b', {}, s.range), h('br'), `${s.at} of ${s.of}`); $('prevB').disabled = s.at < 2; $('nextB').disabled = s.at >= s.of;
-    if (n && !hinted) { $('hint').textContent = 'Tap a book to rate it, review it or move it. Drag to see more.'; $('hint').hidden = false; }
+    if (n && !hinted) { $('hint').textContent = 'Tap a book to rate or review it. Drag to look around.'; $('hint').hidden = false; }
   }
   $('prevB').onclick = () => room.turn(-1); $('nextB').onclick = () => room.turn(1); $('back').onclick = () => room.go('hall');
   room.on('pan', signs);
@@ -70,12 +71,13 @@
   }
 
   /* ---------- the open book ---------- */
+  const where = b => (b.stack ? 'stack:' + b.stack : Lib.placeOf(b)), whereName = b => (b.stack ? `the ${Lib.monthName(b.stack)} stack` : Lib.placeName(Lib.placeOf(b)));
   let current = null, before = '';
   async function takeDown(id) {
     const b = store.byId(id); if (!b) return; learned();
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     if (room.ok) { if (room.where() !== Lib.placeOf(b)) { room.go(Lib.placeOf(b), { book: id }); await new Promise(r => setTimeout(r, 750)); } await room.pull(id); }
-    current = b; before = Lib.placeOf(b); drawBook(); openD('book'); $('book').scrollTop = 0; room.hideHeld();
+    current = b; before = where(b); drawBook(); openD('book'); $('book').scrollTop = 0; room.hideHeld();
   }
   const STAR = 'M20 5l4.6 9.6 10.4 1.4-7.6 7.3 1.9 10.4L20 28.700l-9.300 5 1.900-10.400L5 16l10.400-1.400z';
   function stars(b) {
@@ -89,7 +91,7 @@
     let on = false;
     r.addEventListener('pointerdown', e => { e.preventDefault(); r.focus({ focusVisible: false }); on = true; r.setPointerCapture(e.pointerId); set(at(e)); }); r.addEventListener('pointermove', e => { if (on) set(at(e)); }); ['pointerup', 'pointercancel'].forEach(k => r.addEventListener(k, () => { on = false; rated(); }));
     // Rating a book she hadn't marked yet means she has read it
-    const rated = () => { if (!b.rating || b.status === 'read') return; b.status = 'read'; if (!b.finished) b.finished = Lib.today(); store.save(true); drawBook(); $('book').querySelector('.stars input').focus({ focusVisible: false }); };
+    const rated = () => { if (!b.rating || b.status === 'read') return; b.status = 'read'; b.stack = ''; if (!b.finished) b.finished = Lib.today(); store.save(true); drawBook(); $('book').querySelector('.stars input').focus({ focusVisible: false }); };
     r.addEventListener('input', () => { if (!on) { set(+r.value); rated(); } }); show();
     return h('div', { className: 'rate' }, h('b', {}, b.status === 'read' ? 'Your rating' : 'Rate it'), h('div', { className: 'stars' }, svg, r), say, clear);
   }
@@ -105,39 +107,51 @@
     const left = h('div', { className: 'lp' }, pic, h('h2', { id: 'bTitle' }, b.title), h('p', { className: 'by' }, b.author || 'Unknown author'), h('p', { className: 'meta' }, [b.series, b.year && `First published ${b.year}`, b.pages && plural(b.pages, 'page')].filter(Boolean).join(', ')), end);
 
     const seg = h('fieldset', { className: 'seg' }, h('legend', {}, b.fav ? "It's on your Favorites shelf. Have you read it?" : 'Which shelf?'), ['want', 'next', 'reading', 'read'].map(s => h('label', {}, h('input', { type: 'radio', name: 'shelf', value: s, checked: b.status === s, onchange: () => {
-      b.status = s; if (s === 'read' && !b.finished) b.finished = Lib.today(); if (s === 'reading' && !b.started) b.started = Lib.today(); save(); drawBook(); d.querySelector('.seg input:checked').focus();
+      b.status = s; if (s === 'read') b.stack = ''; if (s === 'read' && !b.finished) b.finished = Lib.today(); if (s === 'reading' && !b.started) b.started = Lib.today(); save(); drawBook(); d.querySelector('.seg input:checked').focus();
     } }), icon(s), Lib.SHELVES[s])));
+    const pile = b.status !== 'read' && h('fieldset', { className: 'seg four' }, h('legend', {}, 'Read it soon? Put it on a stack'), ['', ...Lib.months()].map(m => h('label', {}, h('input', { type: 'radio', name: 'pile', value: m, checked: b.stack === m, onchange: () => { b.stack = m; save(); } }), m ? Lib.monthName(m) : 'No')));
     const review = h('textarea', { rows: 4, value: b.review, placeholder: b.status === 'read' ? 'What did you think of it?' : 'Write a review, or a note about why you want to read it', oninput: e => { b.review = e.target.value; save(); } });
     const bits = [];
     if (b.status === 'reading') bits.push(h('div', { className: 'two' }, field(b.pages ? `Page you're on, of ${b.pages}` : "Page you're on", h('input', { type: 'number', min: 0, max: b.pages || 9999, inputMode: 'numeric', value: b.page || '', oninput: e => { b.page = Math.max(0, Math.min(b.pages || 9999, +e.target.value || 0)); save(); } })), dateIn('started', 'Started')));
-    if (b.status === 'read') bits.push(h('div', { className: 'two' }, dateIn('started', 'Started'), dateIn('finished', 'Finished')));
-    const right = h('div', { className: 'rp' }, h('div', { className: 'bar' }, heart, h('button', { className: 'done', onclick: () => d.close() }, 'Save and put back')), stars(b), field('Your review', review), seg, bits);
+    if (b.status === 'read') bits.push(h('div', { className: 'two' }, dateIn('started', 'Started'), dateIn('finished', 'Finished')), h('div', {}, b.past.length > 0 && h('span', {}, `Read ${b.past.length + 1} times. `), h('button', { className: 'link', type: 'button', onclick: () => { if (b.finished) b.past.push(b.finished); Object.assign(b, { finished: '', started: Lib.today(), page: 0, status: 'reading' }); save(); drawBook(); } }, 'Read it again')));
+    const right = h('div', { className: 'rp' }, h('div', { className: 'bar' }, heart, h('button', { className: 'done', onclick: () => d.close() }, 'Save and put back')), stars(b), field('Your review', review), seg, pile, bits);
     d.replaceChildren(h('div', { className: 'pages' }, left, right));
     if (!b.cover && !b.coverTried) Lib.fetchCover(b).then(ok => { if (ok && current === b) d.querySelector('.lp .c')?.replaceWith(cover(b, 'L', `Cover of ${b.title}`)); }).catch(() => {});
   }
   $('book').addEventListener('close', async () => {
-    const b = current; current = null; const moved = b && Lib.placeOf(b) !== before;
+    const b = current; current = null; const moved = b && where(b) !== before;
     if (!moved) await room.putBack();
     store.save(); if (moved) await room.putBack();
-    if (moved) toast(`Moved to ${Lib.placeName(Lib.placeOf(b))}`, room.ok ? 'Go there' : '', () => room.go(Lib.placeOf(b), { book: b.id }));
+    if (moved) toast(`${b.stack ? 'Added' : 'Moved'} to ${whereName(b)}`, room.ok ? 'Go there' : '', () => room.go(Lib.placeOf(b), { book: b.id }));
   });
 
   /* ---------- search ---------- */
-  $('putOn').append(...['want', 'next', 'reading', 'read'].map(s => h('option', { value: s }, Lib.SHELVES[s])), h('option', { value: 'fav' }, 'Favorites'));
+  $('putOn').append(...['want', 'next', 'reading', 'read'].map(s => h('option', { value: s }, Lib.SHELVES[s])), h('option', { value: 'fav' }, 'Favorites'), ...Lib.months().map(m => h('option', { value: 'stack:' + m }, `${Lib.monthName(m)} stack`)));
+  $('putOn').addEventListener('change', () => { if (!$('q').value.trim()) ideas(); else mine($('q').value.trim(), true); });
+  const month = () => ($('putOn').value.startsWith('stack:') ? $('putOn').value.slice(6) : '');
+  // Stacking a book she already has
+  function ownButton(b) {
+    const m = month(); if (!m || b.status === 'read' || b.stack === m) return h('button', { className: 'plain', onclick: () => takeDown(b.id) }, 'Open');
+    const btn = h('button', { className: 'main', onclick: () => { b.stack = m; store.save(); const o = h('button', { className: 'plain', onclick: () => { b.stack = ''; store.save(); o.replaceWith(ownButton(b)); } }, 'Take off'); btn.replaceWith(o); o.focus(); toast(`On the ${Lib.monthName(m)} stack`); } }, 'Add to stack'); return btn;
+  }
+  function ideas() {
+    const m = month(), own = m ? store.books.filter(b => b.status !== 'read' && b.stack !== m).sort((a, b) => (b.status === 'next') - (a.status === 'next') || Lib.byAuthor(a, b)) : [];
+    $('results').replaceChildren(...(own.length ? [h('h3', {}, `Pick from your shelves for ${Lib.monthName(m)}`), ...own.slice(0, 60).map(b => line(b, ownButton(b))), ...(own.length > 60 ? [h('p', {}, `${own.length - 60} more. Type a title to find them.`)] : [])] : [h('p', {}, 'Type a title or an author. You can also find books already on your shelves.')]));
+  }
   let ctl = null;
-  function openSearch(q = '', place) { if (place && place !== 'hall') $('putOn').value = place; $('q').value = q; $('results').replaceChildren(q ? '' : h('p', {}, 'Type a title or an author. You can also find books already on your shelves.')); openD('search'); $('q').focus(); if (q) mine(q); }
+  function openSearch(q = '', place) { if (place && place !== 'hall') $('putOn').value = place === 'stack' ? 'stack:' + Lib.months()[0] : place; $('q').value = q; ideas(); openD('search'); $('search').scrollTop = 0; $('q').focus(); if (q) mine(q); }
   const line = (b, act) => h('div', { className: 'hit' }, cover(b, 'M'), h('div', {}, h('b', {}, b.title), h('span', {}, [b.author, b.year || ''].filter(Boolean).join(', '))), act);
-  function putBook(b) { const p = $('putOn').value, fav = p === 'fav', status = fav ? 'read' : p; return store.add({ ...b, fav, status, coverTried: false, started: status === 'reading' ? Lib.today() : '' }); }
+  function putBook(b) { const p = $('putOn').value, stack = month(), fav = p === 'fav', status = fav ? 'read' : stack ? 'want' : p; return store.add({ ...b, fav, status, stack, coverTried: false, started: status === 'reading' ? Lib.today() : '' }); }
   function addButton(b) {
     const have = store.find(b);
     if (have) return h('button', { className: 'plain', onclick: () => takeDown(have.id) }, 'Open');
-    const btn = h('button', { className: 'main', onclick: () => { const n = putBook(b); const o = h('button', { className: 'plain', onclick: () => takeDown(n.id) }, 'Open'); btn.replaceWith(o); o.focus(); o.closest('.hit')?.querySelector('span').append(`. Added to ${Lib.placeName(Lib.placeOf(n))}`); } }, 'Add'); return btn;
+    const btn = h('button', { className: 'main', onclick: () => { const n = putBook(b); const o = h('button', { className: 'plain', onclick: () => takeDown(n.id) }, 'Open'); btn.replaceWith(o); o.focus(); o.closest('.hit')?.querySelector('span').append(`. Added to ${whereName(n)}`); } }, 'Add'); return btn;
   }
   function byHand(q) {
     const t = h('input', { placeholder: 'Title', 'aria-label': 'Title', required: true, value: q }), a = h('input', { placeholder: 'Author', 'aria-label': 'Author' });
     return [h('h3', {}, "Can't find it? Add it yourself"), h('form', { className: 'byhand', onsubmit: e => { e.preventDefault(); if (!t.value.trim()) return; const n = putBook({ title: t.value, author: a.value }); takeDown(n.id); } }, t, a, h('button', { className: 'main' }, 'Add book'))];
   }
-  function mine(q) { const m = store.books.filter(b => Lib.matches(b, q)).sort(Lib.byAuthor).slice(0, 8); $('results').replaceChildren(...(m.length ? [h('h3', {}, 'On your shelves'), ...m.map(b => line(b, h('button', { className: 'plain', onclick: () => takeDown(b.id) }, 'Open')))] : [])); return m; }
+  function mine(q, again) { if (again) { clearTimeout(typeT); typeT = setTimeout(web, 50); } const m = store.books.filter(b => Lib.matches(b, q)).sort(Lib.byAuthor).slice(0, 8); $('results').replaceChildren(...(m.length ? [h('h3', {}, 'On your shelves'), ...m.map(b => line(b, ownButton(b)))] : [])); return m; }
   async function web() {
     const q = $('q').value.trim(); if (!q) return; ctl?.abort(); const my = ctl = new AbortController(); mine(q);
     const box = h('div', { 'aria-live': 'polite' }, h('p', {}, 'Looking through the big libraries…')); $('results').append(box);
@@ -147,7 +161,7 @@
     } catch (e) { if (my !== ctl || my.signal.aborted) return; box.replaceChildren(h('p', {}, "Book search didn't answer. Check the internet connection and press Search again, or add the book below."), ...byHand(q)); }
   }
   $('sForm').addEventListener('submit', e => { e.preventDefault(); clearTimeout(typeT); web(); });
-  let typeT; $('q').addEventListener('input', () => { clearTimeout(typeT); ctl?.abort(); const q = $('q').value.trim(); if (!q) { $('results').replaceChildren(); return; } mine(q); if (q.length > 2) typeT = setTimeout(web, 700); });
+  let typeT; $('q').addEventListener('input', () => { clearTimeout(typeT); ctl?.abort(); const q = $('q').value.trim(); if (!q) { ideas(); return; } mine(q); if (q.length > 2) typeT = setTimeout(web, 700); });
 
   /* ---------- list ---------- */
   let shelf = '';
@@ -156,11 +170,29 @@
   function drawList() {
     const q = $('lq').value.trim(), s = shelf, by = $('lSort').value, B = store.books;
     const desc = k => (a, b) => (a[k] < b[k] ? 1 : a[k] > b[k] ? -1 : Lib.byAuthor(a, b));
-    const l = B.filter(b => (!s || Lib.placeOf(b) === s || (s !== 'fav' && b.status === s)) && (!q || Lib.matches(b, q))).sort({ author: Lib.byAuthor, title: (a, b) => a.title.localeCompare(b.title), rating: desc('rating'), finished: desc('finished'), added: desc('added') }[by]);
-    $('rows').replaceChildren(...(l.length ? l.slice(0, shown).map(b => h('button', { className: 'rowb', onclick: () => takeDown(b.id) }, h('u', { style: `background:${Lib.cloth(b)[0]}` }), h('div', {}, h('b', {}, b.title), h('span', {}, b.author)), h('span', { className: 'sh' }, b.fav ? 'Favorites' : Lib.SHELVES[b.status]), h('em', {}, b.rating ? '★'.repeat(Math.floor(b.rating)) + (b.rating % 1 ? '½' : '') : ''))) : [h('p', {}, B.length ? 'No books match. Try another shelf or fewer words.' : 'No books yet. Search for one, or bring in your Goodreads list.')]), ...(l.length > shown ? [h('p', {}, h('button', { className: 'plain', onclick: () => { shown += 200; drawList(); } }, `Show more (${l.length - shown} left)`))] : []));
+    const l = B.filter(b => (!s || Lib.placeOf(b) === s || (s === 'fav' ? b.fav : b.status === s)) && (!q || Lib.matches(b, q))).sort({ author: Lib.byAuthor, title: (a, b) => a.title.localeCompare(b.title), rating: desc('rating'), finished: desc('finished'), added: desc('added') }[by]);
+    $('rows').replaceChildren(...(l.length ? l.slice(0, shown).map(b => h('button', { className: 'rowb', onclick: () => takeDown(b.id) }, h('u', { style: `background:${Lib.cloth(b)[0]}` }), h('div', {}, h('b', {}, b.title), h('span', {}, b.author)), h('span', { className: 'sh' }, b.stack ? `${Lib.monthName(b.stack)} stack` : b.fav ? 'Favorites' : Lib.SHELVES[b.status]), h('em', {}, b.rating ? '★'.repeat(Math.floor(b.rating)) + (b.rating % 1 ? '½' : '') : ''))) : [h('p', {}, B.length ? 'No books match. Try another shelf or fewer words.' : 'No books yet. Search for one, or bring in your Goodreads list.')]), ...(l.length > shown ? [h('p', {}, h('button', { className: 'plain', onclick: () => { shown += 200; drawList(); } }, `Show more (${l.length - shown} left)`))] : []));
   }
   function openList(s = '') { shelf = s === 'hall' ? '' : s; shown = 100; chips(); drawList(); openD('list'); }
   ['lq', 'lSort'].forEach(i => $(i).addEventListener('input', () => { shown = 100; drawList(); }));
+
+  /* ---------- reading log ---------- */
+  let year = Lib.today().slice(0, 4);
+  function drawLog() {
+    const all = store.log, now = Lib.today().slice(0, 4), years = [...new Set([now, ...all.map(e => e.date.slice(0, 4))])].sort().reverse(), L = all.filter(e => e.date.startsWith(year)), pages = L.reduce((a, e) => a + e.b.pages, 0), goal = store.goal(year);
+    $('gYears').replaceChildren(...years.map(y => h('button', { 'aria-pressed': String(y === year), onclick: () => { year = y; drawLog(); } }, y)));
+    const by = Array.from({ length: 12 }, (_, i) => L.filter(e => +e.date.slice(5, 7) === i + 1).reverse()), most = Math.max(1, ...by.map(m => m.length)), size = Math.min(20, 170 / most), mName = i => Lib.monthName(`2000-${String(i + 1).padStart(2, '0')}`);
+    $('gCount').replaceChildren(h('b', {}, L.length.toLocaleString()), h('span', {}, `${L.length === 1 ? 'book' : 'books'} read in ${year}`, pages ? h('small', {}, `${pages.toLocaleString()} pages`) : ''));
+    $('gGoal').value = goal || ''; $('gGoalL').textContent = `Goal for ${year}`; const left = goal - L.length; $('gBar').hidden = !goal; $('gBar').firstElementChild.style.width = Math.min(100, L.length / (goal || 1) * 100) + '%'; $('gLeft').textContent = !goal ? 'Set one to see how close you are.' : left > 0 ? `${left} to go` : 'You did it!';
+    $('gChart').replaceChildren(...by.map((m, i) => h('div', { role: 'img', 'aria-label': `${mName(i)}, ${plural(m.length, 'book')}` }, h('b', {}, m.length || ''), ...m.map((e, k) => h('u', { title: e.b.title, style: `height:${size}px;background-color:${Lib.cloth(e.b)[0]};width:${82 + (e.b.title.length * 7 + k * 5) % 19}%` })).reverse(), h('span', {}, mName(i).slice(0, 3)))));
+    const out = []; by.map((m, i) => [m, i]).reverse().forEach(([m, i]) => { if (m.length) out.push(h('h3', {}, `${mName(i)}, ${plural(m.length, 'book')}`), ...m.reverse().map(e => h('button', { className: 'rowb', onclick: () => takeDown(e.b.id) }, h('u', { style: `background:${Lib.cloth(e.b)[0]}` }), h('div', {}, h('b', {}, e.b.title), h('span', {}, e.b.author)), h('span', { className: 'sh' }, `${mName(i).slice(0, 3)} ${+e.date.slice(8)}`), h('em', {}, e.b.rating ? '★'.repeat(Math.floor(e.b.rating)) + (e.b.rating % 1 ? '½' : '') : '')))); });
+    if (!L.length) out.push(h('p', {}, year === now ? 'Nothing yet this year. Mark a book Finished and it shows up here by itself.' : `Nothing logged in ${year}.`));
+    const lost = store.books.filter(b => b.status === 'read' && !b.finished).sort(Lib.byAuthor);
+    if (lost.length) out.push(h('details', {}, h('summary', {}, `${plural(lost.length, 'finished book')} with no date, so not counted`), h('p', {}, 'Open one and fill in when you finished it to add it to your log.'), ...lost.slice(0, 200).map(b => h('button', { className: 'rowb', onclick: () => takeDown(b.id) }, h('u', { style: `background:${Lib.cloth(b)[0]}` }), h('div', {}, h('b', {}, b.title), h('span', {}, b.author))))));
+    $('gRows').replaceChildren(...out);
+  }
+  $('gGoal').addEventListener('change', e => { store.setGoal(year, +e.target.value || 0); drawLog(); });
+  $('openLog').onclick = () => { year = Lib.today().slice(0, 4); drawLog(); openD('log'); $('log').scrollTop = 0; };
 
   /* ---------- bringing books in ---------- */
   $('phoneNote').hidden = !matchMedia('(pointer: coarse)').matches;
@@ -192,7 +224,7 @@
   $('mFile').onchange = e => { const f = e.target.files[0]; if (f) loadBackup(f); e.target.value = ''; };
 
   /* ---------- profile ---------- */
-  const COLORS = [['#7d1f2b', 'Red'], ['#1f4a5c', 'Blue'], ['#2f5a3a', 'Green'], ['#5a3170', 'Purple'], ['#a8492a', 'Orange'], ['#8a6414', 'Gold']];
+  const COLORS = [['#0c5a41', 'Emerald'], ['#1f4a5c', 'Blue'], ['#7d1f2b', 'Red'], ['#5a3170', 'Purple'], ['#a8492a', 'Orange'], ['#8a6414', 'Gold']];
   function drawMe() {
     const p = store.profile, who = p.name || 'Guest';
     document.querySelectorAll('.me').forEach(e => { e.style.backgroundColor = p.color; e.style.backgroundImage = p.photo ? `url(${p.photo})` : 'none'; e.replaceChildren(p.photo ? '' : icon(p.icon)); });
@@ -209,7 +241,7 @@
   $('uPhoto').onchange = e => { const f = e.target.files[0]; if (!f) return; const i = new Image(), u = URL.createObjectURL(f); i.onload = () => { const c = document.createElement('canvas'), s = Math.min(i.naturalWidth, i.naturalHeight); c.width = c.height = 192; c.getContext('2d').drawImage(i, (i.naturalWidth - s) / 2, (i.naturalHeight - s) / 2, s, s, 0, 0, 192, 192); URL.revokeObjectURL(u); setMe({ photo: c.toDataURL('image/jpeg', .85) }); }; i.onerror = () => toast("That picture can't be opened. Try a JPG or PNG."); i.src = u; e.target.value = ''; };
   $('uName').addEventListener('input', e => setMe({ name: e.target.value })); $('uLib').addEventListener('input', () => setMe({})); $('uForm').addEventListener('submit', e => { e.preventDefault(); $('me').close(); });
   $('openMe').onclick = () => {
-    const B = store.books, read = B.filter(b => b.status === 'read'), y = Lib.today().slice(0, 4), ty = read.filter(b => b.finished.startsWith(y)), rated = B.filter(b => b.rating);
+    const B = store.books, read = B.filter(b => b.status === 'read'), y = Lib.today().slice(0, 4), ty = store.log.filter(e => e.date.startsWith(y)), rated = B.filter(b => b.rating);
     $('stats').replaceChildren(...[[B.length, 'books in all'], [read.length, 'finished'], [ty.length, `finished in ${y}`], [rated.length ? (rated.reduce((a, b) => a + b.rating, 0) / rated.length).toFixed(1) : 'None', 'average rating']].map(([n, t]) => h('div', {}, h('dt', {}, t), h('dd', {}, n.toLocaleString()))));
     $('uName').value = store.profile.name; $('uLib').value = store.customName; picks(); openD('me');
   };
