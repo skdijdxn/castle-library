@@ -45,6 +45,15 @@
     for (let i = 0; i <= n; i++) { const t = Math.PI + (end - Math.PI) * i / n; L.push([a + Math.cos(t) * rad, SPRING + Math.sin(t) * rad]); }
     L[n] = [0, PEAK]; return L.concat(L.slice(0, n).reverse().map(([x, y]) => [-x, y]));
   };
+  // Pointed window outlines, in the same units as the painted glass
+  const wx = x => (x - 384) * 3.9 / 768, wy = y => 4.75 + (1024 - y) * 5.2 / 1024;
+  const lancet = (p, x, y, w, h) => { const s = y + w * .95; p.moveTo(wx(x), wy(y + h)); p.lineTo(wx(x), wy(s)); p.quadraticCurveTo(wx(x + w * .04), wy(y + w * .35), wx(x + w / 2), wy(y)); p.quadraticCurveTo(wx(x + w * .96), wy(y + w * .35), wx(x + w), wy(s)); p.lineTo(wx(x + w), wy(y + h)); p.closePath(); return p; };
+  const PANES = [[54, 360, 200, 620], [284, 250, 200, 730], [514, 360, 200, 620]];
+  H.lancet = lancet; H.PANES = PANES;
+  // Leaves hanging in strands, all drawn in one go
+  H.leaves = (list, geo, mat) => { const m = new THREE.InstancedMesh(geo, mat, list.length), q = new THREE.Quaternion(), e = new THREE.Euler(), M = new THREE.Matrix4(), c = new THREE.Color(); list.forEach(([x, y, z, s, rx, ry, rz, col], i) => { m.setMatrixAt(i, M.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(rx, ry, rz, 'YXZ')), new THREE.Vector3(s, s, s))); m.setColorAt(i, c.set(col)); }); m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; return m; };
+  const leafGeo = () => { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(-.5, .1, -.62, .5, -.34, .62); s.bezierCurveTo(-.3, .85, -.08, .95, 0, 1.12); s.bezierCurveTo(.08, .95, .3, .85, .34, .62); s.bezierCurveTo(.62, .5, .5, .1, 0, 0); const g = new THREE.ShapeGeometry(s, 4), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, -Math.abs(P.getX(i)) * .35 + P.getY(i) * .12); g.translate(0, -1, 0); g.computeVertexNormals(); return g; };
+
   H.dispose = o => o.traverse(m => { m.geometry?.dispose(); if (m.isInstancedMesh) m.dispose(); if (m.userData.own) { m.material.map?.dispose(); m.material.dispose(); } });
 
   /* ---------- materials ---------- */
@@ -65,7 +74,9 @@
     mats.black = new THREE.MeshBasicMaterial({ color: '#120806' });
     mats.iron = S({ color: '#26221f', metalness: .7, roughness: .5, envMapIntensity: 1 }); mats.brass = S({ color: '#d9a03f', metalness: .95, roughness: .28, envMapIntensity: 1.5 });
     mats.wax = S({ color: '#f6e8c6', emissive: '#a0601c', emissiveIntensity: .55, roughness: .5 });
-    mats.velvet = S({ color: '#065a4a', bumpMap: weave, bumpScale: 1.2, roughness: .8 }); mats.velvetLight = S({ color: '#0d725c', bumpMap: weave, bumpScale: 1.2, roughness: .8 });
+    const nap = tex(T.nap(), 5, 5, true), V2 = (color, sheen) => new THREE.MeshPhysicalMaterial({ color, roughness: .78, bumpMap: nap, bumpScale: .45, sheen: 1, sheenRoughness: .42, sheenColor: new THREE.Color(sheen), envMapIntensity: .3 });
+    mats.velvet = V2('#04503f', '#3fae8c'); mats.velvetLight = V2('#0a6650', '#55c2a0');
+    mats.ao = new THREE.MeshBasicMaterial({ map: tex(T.ao()), transparent: true, depthWrite: false }); mats.ivy = S({ color: '#ffffff', roughness: .55, side: THREE.DoubleSide, envMapIntensity: .5 }); mats.soil = S({ color: '#2a1a12' }); mats.wicker = S({ color: '#9a7142', bumpMap: weave, bumpScale: 4 });
     mats.nose = S({ color: '#b5636a' });
     mats.pillow = S({ color: '#c79a45', bumpMap: weave, bumpScale: 2 }); mats.knit = S({ color: '#e6d8bd', bumpMap: weave, bumpScale: 5, side: THREE.DoubleSide });
     mats.cat = S({ map: tex(T.fur()), roughness: 1, envMapIntensity: .15 }); mats.catLight = S({ color: '#f4dcb8', roughness: 1 }); mats.ink = S({ color: '#3a1d12' });
@@ -154,7 +165,7 @@
   /* ---------- the whole hall ---------- */
   H.build = nb => {
     const hall = new THREE.Group(), out = { group: hall, bays: [], hits: [] }, D = out.depth = FIRST - PITCH / 2 + nb * PITCH + 3;
-    const B = { trim: new Batch(), wood: new Batch(true), woodDark: new Batch(true), iron: new Batch(), brass: new Batch(), wax: new Batch(), china: new Batch(), page: new Batch(), velvetLight: new Batch() }, flames = [];
+    const B = { trim: new Batch(), wood: new Batch(true), woodDark: new Batch(true), iron: new Batch(), brass: new Batch(), wax: new Batch(), china: new Batch(), page: new Batch(), velvetLight: new Batch(), ao: new Batch(), soil: new Batch(), clay: new Batch(), wicker: new Batch(), blue: new Batch(), globe: new Batch() }, flames = [];
     const { trim, wood, woodDark: dark, iron, brass, wax } = B;
     const candle = (x, y, z, h = .16) => { wax.add(lathe([[0, 0], [.036, 0], [.031, .02], [.03, h * .5], [.034, h * .62], [.029, h * .75], [.031, h], [.02, h - .008], [0, h - .012]], 12), at(x, y, z)); iron.add(cyl(.003, .003, .03, 4), at(x, y + h, z)); flames.push([x, y + h + .085, z]); };
     const basic = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); hall.add(m); return m; };
@@ -166,7 +177,10 @@
     for (let i = 0; i < V.length - 1; i++) for (let s = 0; s < segs; s++) { const a = i * (segs + 1) + s, b = a + segs + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     const vg = new THREE.BufferGeometry(); vg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); vg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); vg.setIndex(idx); vg.computeVertexNormals(); recv(new THREE.Mesh(vg, mats.stone));
     [-1, 1].forEach(s => { const g = new THREE.PlaneGeometry(D, SPRING), U = g.attributes.uv; for (let k = 0; k < 4; k++) U.setXY(k, U.getX(k) * D, U.getY(k) * SPRING); const m = recv(new THREE.Mesh(g, mats.stone)); m.position.set(s * HALF, SPRING / 2, D / 2); m.rotation.y = -s * Math.PI / 2; });
-    recv(new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[-HALF, 0], ...V, [HALF, 0]].map(p => new THREE.Vector2(...p)))), mats.stone));
+    const wallShape = new THREE.Shape([[-HALF, 0], ...V, [HALF, 0]].map(p => new THREE.Vector2(...p))); wallShape.holes.push(lancet(new THREE.Path(), 0, 0, 768, 1024)); recv(new THREE.Mesh(new THREE.ShapeGeometry(wallShape), mats.stone));
+    { // the entrance end: a wall, tall doors, two torches, a tapestry above
+      const w = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[-HALF, 0], ...V, [HALF, 0]].map(p => new THREE.Vector2(...p)))), mats.stone); w.position.z = D - .01; recv(w); const z = D - .12, dr = new THREE.Shape(); dr.moveTo(-1.5, 0); dr.lineTo(-1.5, 2.6); dr.quadraticCurveTo(-1.4, 4.0, 0, 4.7); dr.quadraticCurveTo(1.4, 4.0, 1.5, 2.6); dr.lineTo(1.5, 0); dr.closePath(); wood.add(new THREE.ExtrudeGeometry(dr, { depth: .1, bevelEnabled: false, curveSegments: 16 }), at(0, 0, z - .1)); for (let i = -4; i <= 4; i++) dark.box(.025, 3.4, .03, i * .33, 1.7, z - .12); [.7, 2.3].forEach(y => iron.box(2.9, .13, .04, 0, y, z - .13)); [-.2, .2].forEach(x => { const t = new THREE.TorusGeometry(.13, .02, 8, 24); iron.add(t, at(x, 1.5, z - .17)); });
+      const p = dr.getPoints(18); for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i]; if (Math.abs(a.y) + Math.abs(b.y) < .01) continue; const l = a.distanceTo(b), n = Math.atan2(b.y - a.y, b.x - a.x); trim.add(new THREE.BoxGeometry(l * 1.04, .34, .3), new THREE.Matrix4().makeRotationZ(n).setPosition((a.x + b.x) / 2 * 1.08, (a.y + b.y) / 2 * 1.03, z)); } [-2.3, 2.3].forEach(x => { iron.box(.05, .5, .2, x, 2.5, z); candle(x, 2.76, z - .16, .22); }); }
     const fg = new THREE.PlaneGeometry(HALF * 2, D), fu = fg.attributes.uv; for (let k = 0; k < 4; k++) fu.setXY(k, fu.getX(k) * HALF * 2, fu.getY(k) * D); const fl = recv(new THREE.Mesh(fg, mats.floor)); fl.rotation.x = -Math.PI / 2; fl.position.z = D / 2;
 
     // ribs and columns
@@ -194,7 +208,7 @@
       wood.box(.08, 5.4, .48, -BAYW / 2, 2.7, .24, M).box(.08, 5.4, .48, BAYW / 2, 2.7, .24, M);
       wood.box(BAYW + .18, .1, .58, 0, .05, .29, M).box(BAYW, .46, .44, 0, .32, .22, M).box(BAYW + .12, .045, .58, 0, .575, .29, M);
       [-.86, 0, .86].forEach(x => { dark.box(.78, .36, .02, x, .32, .445, M); wood.box(.7, .28, .025, x, .32, .452, M).box(.56, .16, .025, x, .32, .468, M); brass.add(new THREE.SphereGeometry(.026, 12, 8), on(M, at(x, .32, .5))); });
-      for (let r = 1; r < ROWS; r++) { wood.box(BAYW - .06, .04, .45, 0, rowY(r) - .02, .24, M); const e = cyl(.02, .02, BAYW - .06, 8); e.rotateZ(Math.PI / 2); wood.add(e, on(M, at(0, rowY(r) - .02, .465))); }
+      for (let r = 1; r < ROWS; r++) { wood.box(BAYW - .06, .04, .45, 0, rowY(r) - .02, .24, M); B.ao.add(new THREE.PlaneGeometry(BAYW - .08, ROWH - .04), on(M, at(0, rowY(r - 1) + ROWH / 2 - .02, .062))); const e = cyl(.02, .02, BAYW - .06, 8); e.rotateZ(Math.PI / 2); wood.add(e, on(M, at(0, rowY(r) - .02, .465))); }
       wood.add(arch(), on(M, at(0, 4.6, .465)));
       wood.box(BAYW + .14, .1, .56, 0, 5.4, .28, M).box(BAYW + .22, .06, .63, 0, 5.48, .315, M).box(BAYW + .3, .05, .69, 0, 5.535, .345, M);
       [-1, 1].forEach(s => { const x = s * BAYW / 2; wood.add(cyl(.052, .052, 4.5, 14), on(M, at(x, 2.95, .5))).box(.15, .14, .12, x, .67, .5, M).box(.15, .14, .12, x, 5.27, .5, M); [.76, 2.9, 5.18].forEach(y => brass.add(lathe([[.05, 0], [.066, .012], [.066, .03], [.05, .042]], 14), on(M, at(x, y, .5)))); wood.add(lathe([[0, 0], [.06, 0], [.03, .03], [.065, .09], [.05, .14], [.015, .19], [0, .22]], 14), on(M, at(x, 5.56, .4))); });
@@ -217,11 +231,12 @@
     { const plaque = new THREE.Mesh(new THREE.PlaneGeometry(2.05, .385), new THREE.MeshStandardMaterial({ map: tex(T.sign(Lib.store.name)), transparent: true, emissive: '#2a1606', roughness: .5 })); plaque.userData.own = true; plaque.position.set(0, 2.5, 1.04); hall.add(plaque); out.plaque = plaque; }
 
     // window, moonlight, and its colours on the floor
-    const wc = T.window(), wt = tex(wc), win = basic(new THREE.PlaneGeometry(3.9, 5.2), new THREE.MeshBasicMaterial({ map: wt, transparent: true, color: new THREE.Color(1.25, 1.25, 1.35) }), 0, 7.35, .04); win.userData.own = true;
+    const wc = T.window(), win = basic(new THREE.PlaneGeometry(3.9, 5.2), new THREE.MeshBasicMaterial({ map: tex(T.window(true)), transparent: true, side: THREE.DoubleSide, depthWrite: false }), 0, 7.35, -.04); win.userData.own = true; win.renderOrder = 2; out.glass = win.material;
+    { const s = lancet(new THREE.Shape(), 0, 0, 768, 1024); PANES.forEach(p => s.holes.push(lancet(new THREE.Path(), ...p))); const ro = new THREE.Path(); ro.absarc(0, wy(150), .37, 0, Math.PI * 2, true); s.holes.push(ro); const g = new THREE.ExtrudeGeometry(s, { depth: .3, bevelThickness: .03, bevelSize: .025, bevelSegments: 2, curveSegments: 18 }), U = g.attributes.uv; for (let k = 0; k < U.count; k++) U.setXY(k, U.getX(k) * .8, U.getY(k) * .8); trim.add(g, at(0, 0, -.2)); }
     [-1, 1].forEach(s => { trim.add(cyl(.09, .09, 3.7, 12), at(s * 2.0, 6.6, .1)); trim.add(lathe([[.09, 0], [.14, .08], [.15, .13]], 12), at(s * 2.0, 8.42, .1)); }); trim.box(4.4, .16, .4, 0, 4.7, .2);
     { const L = [[-2.0, 8.5], [-1.92, 9.1], [-1.55, 9.6], [-.85, 9.98], [0, 10.2], [.85, 9.98], [1.55, 9.6], [1.92, 9.1], [2.0, 8.5]]; for (let i = 0; i < 8; i++) beam([...L[i], .1], [...L[i + 1], .1], .1); }
     { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1.5, 9, .2, 1.5, 9, .2, -2.3, 0, 8.5, 2.3, 0, 8.5, -1.5, 5.2, .2, 1.5, 5.2, .2, -2, 0, 5.5, 2, 0, 5.5], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 0], 2)); g.setIndex([0, 2, 1, 1, 2, 3, 4, 6, 5, 5, 6, 7]); hall.add(new THREE.Mesh(g, mats.shaft)); }
-    { const s = basic(new THREE.PlaneGeometry(3.6, 4.4), new THREE.MeshBasicMaterial({ map: tex(T.windowPool(wc)), transparent: true, opacity: .3, depthWrite: false, blending: THREE.AdditiveBlending }), 0, .035, 7.6); s.userData.own = true; s.rotation.x = -Math.PI / 2; }
+    { const s = basic(new THREE.PlaneGeometry(3.6, 4.4), new THREE.MeshBasicMaterial({ map: tex(T.windowPool(wc)), transparent: true, opacity: .3, depthWrite: false, blending: THREE.AdditiveBlending }), 0, .035, 7.6); s.userData.own = true; out.pool = s.material; s.rotation.x = -Math.PI / 2; }
 
     // rug with fringe
     const rug = recv(new THREE.Mesh(new THREE.PlaneGeometry(3.6, 7.0), mats.rug)); rug.rotation.x = -Math.PI / 2; rug.position.set(0, .018, 5.5); for (let i = 0; i < 60; i++) [2.0, 9.0].forEach((z, k) => B.page.box(.018, .008, .13, -1.77 + i * .06, .012, z + (k ? .06 : -.06)));
@@ -246,6 +261,20 @@
     const chair = armchair(); chair.position.set(-1.95, 0, 4.0); chair.rotation.y = .95; chair.scale.setScalar(1.08); hall.add(chair); shade(-1.95, 4.0, 2.2, 2.0);
     const cat = out.cat = sleepingCat(); cat.position.set(.62, .02, 2.75); cat.rotation.y = -.15; cat.scale.setScalar(1.3); hall.add(cat); shade(.62, 2.75, 1.5, 1.2, .03);
 
+    // greenery: ivy along the bookcases, ferns by the columns, a winter garland on the mantel
+    { const L = [], q = T.rng(8), green = ['#2f5f33', '#3d7440', '#274f30', '#5a8a48', '#1f4a34'], v = new THREE.Vector3(), leaf = (x, y, z, s, ry) => L.push([x, y, z, s * (.75 + q() * .6), .35 + q() * .7 - .3, ry + (q() - .5) * 1.7, (q() - .5) * 1.3, green[q() * 5 | 0]]);
+      out.bays.forEach(b => { const ry = Math.atan2(b.n.x, b.n.z), put = (lx, y, lz, s) => { v.copy(b.o).addScaledVector(b.r, lx).addScaledVector(b.n, lz); leaf(v.x, y, v.z, s, ry); };
+        for (let i = 0; i < 66; i++) put((q() - .5) * 2.75, 5.6 + q() * .12, .62 + q() * .14, .085);
+        [-1.3, 1.3].forEach(e => { for (let k = 0; k < 2; k++) { const len = .5 + q() * 1.5, ph = q() * 9; for (let d = 0; d < len; d += .055) put(e + Math.sin(d * 5 + ph) * .05 + (q() - .5) * .07, 5.58 - d, .6 - Math.min(.02, d) + q() * .05, .085 - d * .018); } }); [-.7, .1, .75].forEach(e => { const len = .12 + q() * .3; for (let d = 0; d < len; d += .05) put(e + (q() - .5) * .08, 5.56 - d, .7, .075); }); });
+      for (let c = 1; c <= nb; c++) [-1, 1].forEach(s => { if ((c + (s > 0)) % 2) return; const x = s * (HALF - .82), z = FIRST - PITCH / 2 + c * PITCH; B.clay.add(lathe([[0, 0], [.15, 0], [.21, .3], [.24, .3], [.24, .37], [.2, .37], [.19, .33], [0, .33]], 26), at(x, .02, z)); B.soil.add(new THREE.CylinderGeometry(.19, .19, .02, 20), at(x, .345, z)); shade(x, z, .95, .95, .028);
+        for (let f = 0; f < 17; f++) { const a = f * 2.4, bend = .55 + q() * .55, len = .55 + q() * .4; for (let k = 2; k < 12; k++) { const t = k / 12, rr = Math.sin(t * bend * 1.6) * len * .55, yy = .36 + Math.sin(t * 1.9) * len * .78; [-1, 1].forEach(w => L.push([x + Math.sin(a) * rr, yy, z + Math.cos(a) * rr, .15 * (1.1 - t * .75), 1.2 + t * .7, a + w * 1.15, w * .3, green[(f + k) % 4]])); } } });
+      if (Lib.outside.season() === 'winter') { for (let i = 0; i < 620; i++) { const x = (q() - .5) * 3.3, dip = .1 * Math.abs(Math.sin(x * 2.9)); L.push([x, 2.03 - dip + (q() - .5) * .1, 1.2 + q() * .09, .11 + q() * .05, q() * 2.6 - .8, q() * 6.3, q() * 6, ['#1d4a32', '#2a5e3c', '#17402c'][i % 3]]); } for (let i = 0; i < 17; i++) { const x = -1.58 + i * .1975; flames.push([x, 1.99 - .1 * Math.abs(Math.sin(x * 2.9)), 1.3]); } for (let i = 0; i < 22; i++) { const x = (q() - .5) * 3.1; brass.add(new THREE.SphereGeometry(.03, 12, 9), at(x, 1.97 - .1 * Math.abs(Math.sin(x * 2.9)), 1.29)); } }
+      hall.add(H.leaves(L, leafGeo(), mats.ivy)); }
+    // a big globe, logs for the fire, and books that never made it back to a shelf
+    { const x = 3.05, z = 2.5, W = B.woodDark; shade(x, z, 1.2, 1.2); const ring = new THREE.TorusGeometry(.37, .025, 10, 44); ring.rotateX(Math.PI / 2); wood.add(ring, at(x, .78, z)); const mer = new THREE.TorusGeometry(.345, .012, 8, 44); mer.rotateZ(.4); brass.add(mer, at(x, .78, z)); B.globe.add(new THREE.SphereGeometry(.315, 40, 28), at(x, .78, z, 2.2)); [0, 1, 2].forEach(k => { const a = k * 2.094 + .4; wood.add(lathe([[0, 0], [.03, 0], [.035, .04], [.02, .1], [.032, .3], [.02, .5], [.034, .68], [.02, .77], [0, .77]], 12), at(x + Math.sin(a) * .36, 0, z + Math.cos(a) * .36)); }); const low = new THREE.TorusGeometry(.3, .016, 8, 36); low.rotateX(Math.PI / 2); wood.add(low, at(x, .2, z)); }
+    { const x = -1.32, z = 1.72; B.wicker.add(lathe([[0, 0], [.22, 0], [.27, .12], [.29, .27], [.31, .27], [.31, .31], [.28, .31], [.25, .12], [0, .03]], 26), at(x, .1, z)); [[-.09, .3, 0, .5], [.09, .32, .05, -.3], [0, .42, -.04, .1], [.02, .28, .12, 1.2]].forEach(([a, b, c, ry]) => { const g = cyl(.06, .066, .5, 10); g.rotateZ(Math.PI / 2 - .12); dark.add(g, at(x + a, b, z + c, ry)); }); }
+    { const q = T.rng(17), cols = ['velvetLight', 'blue', 'clay', 'woodDark']; [[-3.55, 3.1, 5], [-1.1, 4.95, 3], [3.75, 5.6, 4]].forEach(([x, z, n]) => { shade(x, z, .8, .8); let y = .025; for (let i = 0; i < n; i++) { const t = .05 + q() * .05, ry = q() * 1.2 - .6, m = at(x + (q() - .5) * .05, 0, z + (q() - .5) * .05, ry); B[cols[(i + n) % 4]].box(.34, .012, .46, 0, y + .006, 0, m).box(.34, .012, .46, 0, y + t, 0, m).box(.014, t, .46, -.165, y + t / 2, 0, m); B.page.box(.31, t - .012, .43, .006, y + t / 2, 0, m); y += t + .008; } }); }
+
     // chandeliers, tall candle stands
     for (let z = 5.2; z < D; z += 6.2) {
       const y = 7.7, g = new THREE.TorusGeometry(.95, .04, 10, 48); g.rotateX(Math.PI / 2); iron.add(g, at(0, y, z)); const g2 = new THREE.TorusGeometry(.5, .025, 8, 32); g2.rotateX(Math.PI / 2); iron.add(g2, at(0, y + .45, z)); iron.add(cyl(.018, .018, 3.2, 6), at(0, y + 2.5, z)); iron.box(1.9, .03, .04, 0, y, z).box(.04, .03, 1.9, 0, y, z); iron.add(lathe([[0, -.16], [.03, -.12], [.09, 0], [.05, .1], [.02, .5], [.05, .6], [0, .95]], 14), at(0, y, z));
@@ -253,12 +282,13 @@
     }
     [-1, 1].forEach(s => [0, 1, 2].forEach(k => { const x = s * 1.78 + (k - 1) * .13, z = .9 + (k === 1 ? .1 : 0), h = [.8, 1.05, .66][k]; iron.add(cyl(.012, .012, h, 8), at(x, h / 2, z)).add(cyl(.09, .1, .02, 16), at(x, .01, z)); brass.add(lathe([[0, 0], [.05, .02], [.05, .03], [0, .025]], 12), at(x, h, z)); candle(x, h + .025, z, .14); }));
 
-    for (const [k, b] of Object.entries(B)) if (b.p.length) { const m = b.mesh(mats[k]); if (k === 'iron' || k === 'wax') m.castShadow = false; hall.add(m); }
+    for (const [k, b] of Object.entries(B)) if (b.p.length) { const m = b.mesh(mats[k]); if (k === 'iron' || k === 'wax' || k === 'ao') m.castShadow = false; hall.add(m); }
     const pg = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(flames.flat(), 3)); hall.add(new THREE.Points(pg, mats.flame), new THREE.Points(pg, mats.halo));
 
     // where a click walks you over
     const hit = (g, m, place, bay) => { const h = new THREE.Mesh(g, mats.black); h.visible = false; h.applyMatrix4(m); h.userData = { place, bay }; hall.add(h); h.updateMatrixWorld(); out.hits.push(h); };
     out.bays.forEach(b => hit(new THREE.BoxGeometry(BAYW, 5.6, .52), on(b.M, at(0, 2.8, .26)), b.place, b.i)); hit(new THREE.BoxGeometry(2.6, 1.6, 1), at(tx, .8, tz), 'reading'); hit(new THREE.BoxGeometry(2.0, 1.1, .7), at(bx, .55, bz), 'stack');
+    hit(new THREE.BoxGeometry(3.7, 5, .3), at(0, 7.3, 0), 'outside');
     const S = (kind, place) => { const f = H.frame(kind, 0); return { place, o: f.o, r: f.r, n: f.n, face: H.FACE, y0: 1, y1: 4.7, bays: 1, dir: kind === 'L' ? -1 : 1 }; };
     out.stations = { fav: S('F', 'fav'), next: S('N', 'next'), read: S('L', 'read'), want: S('R', 'want'), reading: { place: 'reading', o: new THREE.Vector3(tx, 0, tz), r: new THREE.Vector3(1, 0, 0), n: new THREE.Vector3(0, 0, 1), face: .3, y0: .95, y1: 1.5, bays: 1, dir: 1, table: { x: tx, y: .842, z: tz, look: 1.1, lift: .35, w: [2.7, 1.7] } },
       stack: { place: 'stack', o: new THREE.Vector3(bx, 0, bz), r: new THREE.Vector3(1, 0, 0), n: new THREE.Vector3(0, 0, 1), face: .3, y0: .5, y1: 1.5, bays: 1, dir: 1, table: { x: bx, y: bt, z: bz, look: .78, lift: .3, w: [2.6, 2.0] } } };

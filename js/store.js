@@ -11,7 +11,7 @@ window.Lib = window.Lib || {};
   };
 
   const str = v => (v == null ? '' : String(v));
-  const blank = () => ({ name: '', profile: { name: '', icon: 'crown', color: '#0c5a41', photo: '' }, goals: {}, books: [] });
+  const blank = () => ({ name: '', stackName: '', profile: { name: '', icon: 'crown', color: '#0c5a41', photo: '' }, goals: {}, books: [] });
   const cleanGoals = g => Object.fromEntries(Object.entries(g && typeof g === 'object' ? g : {}).filter(([y, n]) => /^\d{4}$/.test(y) && +n > 0).map(([y, n]) => [y, Math.min(9999, Math.round(+n))]));
   const cleanProfile = p => ({ name: str(p?.name).trim().slice(0, 24), icon: /^[a-z]+$/.test(str(p?.icon)) ? p.icon : 'crown', color: /^#[0-9a-f]{6}$/i.test(str(p?.color)) ? p.color : '#0c5a41', photo: /^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(str(p?.photo)) ? p.photo : '' });
   let data = blank();
@@ -27,15 +27,16 @@ window.Lib = window.Lib || {};
       author: str(b.author).trim(),
       series: str(b.series),
       year: num(b.year), pages: num(b.pages), isbn: str(b.isbn),
-      cover: /^(\d+|https:\/\/.+)$/.test(str(b.cover)) ? str(b.cover) : '',
-      coverTried: !!b.coverTried,
+      cover: /^(\d+|https:\/\/.+|data:image\/jpeg;base64,[\w+/=]+)$/.test(str(b.cover)) ? str(b.cover) : '',
+      coverTry: num(b.coverTry), // how many ways of finding a picture have been used up
+      tint: /^#[0-9a-f]{6}$/i.test(str(b.tint)) ? b.tint : '', // cloth colour taken from the real cover
       status: Lib.SHELVES[b.status] ? b.status : 'want',
       fav: !!b.fav,
       rating: Math.min(5, Math.round(num(b.rating) * 2) / 2),
       review: str(b.review),
       started: str(b.started), finished: str(b.finished),
       page: num(b.page), added: str(b.added) || Lib.today(),
-      stack: /^\d{4}-\d\d$/.test(str(b.stack)) && b.status !== 'read' ? b.stack : '',
+      stack: b.stack && b.status !== 'read' ? 'soon' : '',
       past: Array.isArray(b.past) ? b.past.map(str).filter(d => /^\d{4}-\d\d-\d\d$/.test(d)) : [], // earlier finish dates, for rereads
       grId: str(b.grId).replace(/\D/g, ''), tags: Array.isArray(b.tags) ? b.tags.map(str) : [],
     };
@@ -46,8 +47,6 @@ window.Lib = window.Lib || {};
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   };
 
-  // This month and the next two, as 2027-01
-  Lib.months = () => { const [y, m] = Lib.today().split('-').map(Number); return [0, 1, 2].map(i => `${y + Math.floor((m - 1 + i) / 12)}-${String((m - 1 + i) % 12 + 1).padStart(2, '0')}`); };
   Lib.monthName = s => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+s.slice(5, 7) - 1];
 
   // Same book, even when one title has a subtitle or series in brackets.
@@ -66,9 +65,8 @@ window.Lib = window.Lib || {};
     load() {
       try {
         const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
-        if (raw && Array.isArray(raw.books)) data = { name: str(raw.name) === 'The Castle Library' ? '' : str(raw.name), profile: cleanProfile(raw.profile?.name || raw.profile?.photo ? raw.profile : { ...raw.profile, color: raw.profile?.color === '#7d1f2b' ? '' : raw.profile?.color }), goals: cleanGoals(raw.goals), books: raw.books.map(clean) };
-        // Books left over from a past month move on to this month's stack
-        const now = Lib.months()[0]; let moved = 0; data.books.forEach(b => { if (b.stack && b.stack < now) { b.stack = now; moved++; } }); if (moved) this.save(true);
+        if (raw && Array.isArray(raw.books)) data = { name: str(raw.name) === 'The Castle Library' ? '' : str(raw.name), profile: cleanProfile(raw.profile?.name || raw.profile?.photo ? raw.profile : { ...raw.profile, color: raw.profile?.color === '#7d1f2b' ? '' : raw.profile?.color }), stackName: str(raw.stackName).slice(0, 18), goals: cleanGoals(raw.goals), books: raw.books.map(clean) };
+
       } catch (e) { console.warn('Could not read saved books', e); }
     },
     save(quiet) {
@@ -79,6 +77,8 @@ window.Lib = window.Lib || {};
     },
     onChange(f) { listeners.push(f); },
 
+    get stackName() { return data.stackName || 'Read soon'; },
+    set stackName(v) { data.stackName = str(v).trim().slice(0, 18); this.save(); },
     goal: y => data.goals[y] || 0,
     setGoal(y, n) { data.goals = cleanGoals({ ...data.goals, [y]: n }); return this.save(true); },
     // Every finish, newest first. A book read twice counts twice.
@@ -99,7 +99,7 @@ window.Lib = window.Lib || {};
         const old = (n.grId && seen.get('g' + n.grId)) || seen.get(keyOf(n));
         if (old) {
           for (const k of ['series', 'year', 'pages', 'isbn', 'cover', 'rating', 'review', 'started', 'finished', 'grId'])
-            if (!old[k] && n[k]) old[k] = n[k];
+            if (!old[k] && n[k]) { old[k] = n[k]; if (k === 'isbn') old.coverTry = 0; }
           if (!old.tags.length) old.tags = n.tags;
           if (!old.past.length) old.past = n.past;
           if (!old.stack && old.status !== 'read') old.stack = n.stack;
@@ -117,6 +117,7 @@ window.Lib = window.Lib || {};
     restore(text) {
       const raw = JSON.parse(text);
       if (!raw || !Array.isArray(raw.books)) throw new Error('not a backup');
+      if (!data.stackName) data.stackName = str(raw.stackName).slice(0, 18);
       data.goals = { ...cleanGoals(raw.goals), ...data.goals };
       if (!data.profile.name && raw.profile) data.profile = cleanProfile(raw.profile);
       if (!data.name && raw.name && raw.name !== 'The Castle Library') data.name = str(raw.name).slice(0, 40);
@@ -129,7 +130,7 @@ window.Lib = window.Lib || {};
 
   // Where a book physically stands in the room.
   Lib.placeOf = b => (b.stack ? 'stack' : b.fav ? 'fav' : b.status);
-  Lib.placeName = p => (p === 'stack' ? 'My stack' : p === 'fav' ? 'Favorites' : Lib.SHELVES[p]);
+  Lib.placeName = p => (p === 'stack' ? store.stackName : p === 'fav' ? 'Favorites' : Lib.SHELVES[p]);
   Lib.byAuthor = (a, b) => Lib.surname(a.author).localeCompare(Lib.surname(b.author)) || a.author.localeCompare(b.author) || a.title.localeCompare(b.title);
   Lib.matches = (b, q) => { const hay = flat(`${b.title} ${b.author} ${b.series}`); return flat(q).split(/\s+/).every(w => hay.includes(w)); };
 })();

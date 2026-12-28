@@ -34,10 +34,14 @@
 
 <section id="where" hidden aria-live="polite">
   <div><h2></h2><p></p></div>
-  <div class="turn"><button id="prevB" aria-label="Previous bookcase"></button><span></span><button id="nextB" aria-label="Next bookcase"></button></div>
+  <button id="nameIt" class="link" hidden>Rename</button>
+  <div class="turn"><button id="prevB" aria-label="Previous bookcase"></button><select id="pickB" aria-label="Bookcase"></select><button id="nextB" aria-label="Next bookcase"></button></div>
 </section>
 <button id="back" hidden></button>
+<button id="stepOut" hidden></button>
+<button id="ver" data-s="checking"><small></small><span></span></button>
 <p id="hint" hidden></p>
+<p id="hunt" hidden role="status"></p>
 
 <section id="welcome" hidden>
   <h2>Welcome to your library</h2>
@@ -80,6 +84,27 @@
   <div id="gRows"></div>
 </dialog>
 
+<dialog id="about" class="sheet" aria-labelledby="vH">
+  <div class="bar"><h2 id="vH">Version</h2><button class="close">Close</button></div>
+  <p id="vState" data-s="checking"></p>
+  <dl id="vRows"></dl>
+  <div class="row start"><button class="main" id="vGo" hidden>Update now</button><button class="plain" id="vCheck">Check again</button></div>
+  <h3 id="vNotesH">New</h3>
+  <ul id="vNotes"></ul>
+</dialog>
+
+<dialog id="namer" class="sheet small" aria-labelledby="nH">
+  <div class="bar"><h2 id="nH">Name this stack</h2><button class="close">Close</button></div>
+  <form id="nForm" class="srow"><input id="nStack" maxlength="18" aria-label="Stack name" placeholder="Read soon" autocomplete="off"><button class="main">Save</button></form>
+</dialog>
+
+<dialog id="covers" class="sheet" aria-labelledby="cH">
+  <div class="bar"><h2 id="cH">Choose a cover</h2><button class="close">Close</button></div>
+  <p id="cTitle"></p>
+  <div id="cGrid"></div>
+  <button class="plain" id="cOwn">Use my own picture</button><input type="file" id="cFile" accept="image/*" hidden>
+</dialog>
+
 <dialog id="import" class="sheet" aria-labelledby="gH">
   <div class="bar"><h2 id="gH">Bring in your books</h2><button class="close">Close</button></div>
   <div class="tabs" role="group" aria-label="Where from"><button id="tGood" aria-pressed="true">From Goodreads</button><button id="tPaste" aria-pressed="false">Paste a list</button></div>
@@ -108,21 +133,26 @@
   <h3>Settings</h3>
   <div class="opts">
     <button id="mSound" aria-pressed="false"><b>Fireplace sound</b><em>Off</em></button>
+    <label class="opt"><b>Sky outside</b><select id="mSky"><option value="clock">Match my clock</option><option value="day">Day</option><option value="dusk">Golden hour</option><option value="night">Night</option></select></label>
+    <button id="mSpines" aria-pressed="false"><b>Show spines instead of covers</b><span>Fits more books on each shelf</span><em>Off</em></button>
     <button id="mFast" aria-pressed="false"><b>Simpler picture</b><span>Turn on if the room feels slow</span><em>Off</em></button>
     <button id="mSave"><b>Save a backup</b><span>Downloads one file with all your books and reviews</span></button>
     <button id="mLoad"><b>Load a backup</b><span>Moves your library to another phone or computer</span></button>
+    <button id="mVer"><b>Version</b><span>See if this is the newest one</span></button>
     <input type="file" id="mFile" accept=".json,application/json" hidden>
   </div>
-  <p class="note">There's no account or password. Everything is saved in this browser on this device, and clearing the browser's site data erases it, so save a backup now and then. Book search and covers come from Open Library and Google Books.</p>
+  <p class="note">There's no account or password. Everything is saved in this browser on this device, and clearing the browser's site data erases it, so save a backup now and then. Book search and covers come from Open Library and Google Books, with a backup image service (wsrv.nl) if covers won't load.</p>
 </dialog>
 
 <script src="js/three.min.js"></script>
+<script src="js/version.js"></script>
 <script src="js/store.js"></script>
 <script src="js/goodreads.js"></script>
 <script src="js/search.js"></script>
 <script src="js/textures.js"></script>
 <script src="js/glow.js"></script>
 <script src="js/hall.js"></script>
+<script src="js/outside.js"></script>
 <script src="js/room.js"></script>
 <script src="js/app.js"></script>
 </body>
