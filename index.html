@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2b130f">
+<title>The Castle Library</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%237d1f2b' d='M4 30V8h4v4h4V8h8v4h4V8h4v22z'/%3E%3Cpath fill='%23f0cf86' d='M12 30v-8a4 4 0 0 1 8 0v8z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="loader" role="status" aria-label="Opening the library">
+  <div class="door left"><i></i><i></i><b></b></div><div class="door right"><i></i><i></i><b></b></div>
+  <div class="load">
+    <div class="stack" aria-hidden="true"></div>
+    <p id="loadText">Opening the library</p>
+  </div>
+</div>
+
+<canvas id="room" tabindex="0" aria-label="The library room. Arrow keys look around. Use My books for every book as a list."></canvas>
+
+<header id="top">
+  <h1 id="name">The Castle Library</h1>
+  <div class="tools">
+    <button id="openSearch" class="find"></button>
+    <button id="openImport"></button>
+    <button id="openList"></button>
+  </div>
+  <button id="openMe" aria-label="Your profile"><span class="me"></span><span class="who">Guest</span></button>
+</header>
+
+<div id="tip" hidden></div>
+
+<section id="where" hidden aria-live="polite">
+  <div><h2></h2><p></p></div>
+  <div class="turn"><button id="prevB" aria-label="Previous bookcase"></button><span></span><button id="nextB" aria-label="Next bookcase"></button></div>
+</section>
+<button id="back" hidden></button>
+<p id="hint" hidden></p>
+
+<section id="welcome" hidden>
+  <h2>Welcome to your library</h2>
+  <p>It's empty for now. How do you want to fill it?</p>
+  <div class="ways">
+    <button id="wGood"><span class="ic" data-i="import"></span><b>I use Goodreads</b><span>Bring your whole list over at once</span></button>
+    <button id="wPaste"><span class="ic" data-i="list"></span><b>I have a list</b><span>Paste or type your titles</span></button>
+    <button id="wFind"><span class="ic" data-i="search"></span><b>One at a time</b><span>Search for a book and add it</span></button>
+  </div>
+</section>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<nav id="places" aria-label="Places in the library"></nav>
+
+<dialog id="book" aria-labelledby="bTitle"></dialog>
+
+<dialog id="search" class="sheet" aria-labelledby="sH">
+  <div class="bar"><h2 id="sH">Find or add a book</h2><button class="close" aria-label="Close">Close</button></div>
+  <form id="sForm" class="srow"><input id="q" type="search" placeholder="Title or author" aria-label="Title or author" autocomplete="off" enterkeyhint="search"><button class="main">Search</button></form>
+  <label class="put">Put new books on <select id="putOn"></select></label>
+  <div id="results"></div>
+</dialog>
+
+<dialog id="list" class="sheet wide" aria-labelledby="lH">
+  <div class="bar"><h2 id="lH">My books</h2><button class="close">Close</button></div>
+  <div class="filters">
+    <input id="lq" type="search" placeholder="Filter by title or author" aria-label="Filter by title or author" autocomplete="off">
+    <select id="lSort" aria-label="Sort by"><option value="author">By author</option><option value="title">By title</option><option value="rating">Highest rated</option><option value="finished">Recently finished</option><option value="added">Recently added</option></select>
+  </div>
+  <div id="lShelf" role="group" aria-label="Shelf"></div>
+  <div id="rows"></div>
+</dialog>
+
+<dialog id="import" class="sheet" aria-labelledby="gH">
+  <div class="bar"><h2 id="gH">Bring in your books</h2><button class="close">Close</button></div>
+  <div class="tabs" role="group" aria-label="Where from"><button id="tGood" aria-pressed="true">From Goodreads</button><button id="tPaste" aria-pressed="false">Paste a list</button></div>
+  <div id="pGood">
+    <div class="step"><i>1</i><div><h3>Get your list from Goodreads</h3><p>Sign in, press <span class="fakebtn">Export Library</span>, wait for the link to appear, then click it to download.</p><a class="main" href="https://www.goodreads.com/review/import" target="_blank" rel="noopener">Open Goodreads</a><p class="note" id="phoneNote" hidden>On a phone this has to be done in the browser, not the Goodreads app. If you don't see Export Library, choose "Desktop site" in the browser's menu, or do it on a computer.</p></div></div>
+    <div class="step"><i>2</i><div><h3>Give that file to the library</h3><label class="drop" id="drop"><input type="file" id="csv" accept=".csv,text/csv,text/plain,text/comma-separated-values"><b>Choose the file</b><span>It's in your Downloads, called goodreads_library_export.csv</span></label></div></div>
+  </div>
+  <div id="pPaste" hidden>
+    <label for="paste">One book on each line, like this: Jane Eyre by Charlotte Brontë</label>
+    <textarea id="paste" rows="8" placeholder="Jane Eyre by Charlotte Brontë&#10;The Hobbit by J.R.R. Tolkien&#10;Circe"></textarea>
+    <div class="put">Put them on <select id="pasteOn" aria-label="Shelf"></select><button class="main" id="pasteGo">Check my list</button></div>
+  </div>
+  <div id="gOut" aria-live="polite"></div>
+</dialog>
+
+<dialog id="me" class="sheet" aria-labelledby="uH">
+  <div class="bar"><h2 id="uH">Your profile</h2><button class="close">Close</button></div>
+  <form id="uForm">
+    <div class="card"><span class="me big"></span><div><label for="uName">Your name</label><input id="uName" maxlength="24" placeholder="Guest" autocomplete="nickname"></div></div>
+    <div class="pick" id="uIcons" role="group" aria-label="Picture"></div>
+    <div class="pick" id="uColors" role="group" aria-label="Color"></div>
+    <input type="file" id="uPhoto" accept="image/*" hidden>
+    <label for="uLib">Library name</label><input id="uLib" maxlength="40" autocomplete="off">
+  </form>
+  <dl id="stats"></dl>
+  <h3>Settings</h3>
+  <div class="opts">
+    <button id="mSound" aria-pressed="false"><b>Fireplace sound</b><em>Off</em></button>
+    <button id="mFast" aria-pressed="false"><b>Simpler picture</b><span>Turn on if the room feels slow</span><em>Off</em></button>
+    <button id="mSave"><b>Save a backup</b><span>Downloads one file with all your books and reviews</span></button>
+    <button id="mLoad"><b>Load a backup</b><span>Moves your library to another phone or computer</span></button>
+    <input type="file" id="mFile" accept=".json,application/json" hidden>
+  </div>
+  <p class="note">There's no account or password. Everything is saved in this browser on this device, and clearing the browser's site data erases it, so save a backup now and then. Book search and covers come from Open Library and Google Books.</p>
+</dialog>
+
+<script src="js/three.min.js"></script>
+<script src="js/store.js"></script>
+<script src="js/goodreads.js"></script>
+<script src="js/search.js"></script>
+<script src="js/textures.js"></script>
+<script src="js/glow.js"></script>
+<script src="js/hall.js"></script>
+<script src="js/room.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

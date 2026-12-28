@@ -1,0 +1,254 @@
+/* Buttons, search, the open book, lists and imports. */
+(() => {
+  const $ = id => document.getElementById(id), store = Lib.store, room = Lib.room;
+  const h = (tag, props = {}, ...kids) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) { if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v); }
+    e.append(...kids.flat().filter(k => k != null && k !== false)); return e;
+  };
+  const PLACES = [['hall', 'The hall'], ['reading', 'Reading now'], ['next', 'To be read'], ['fav', 'Favorites'], ['read', 'Finished'], ['want', 'Want to read']];
+  const ICON = {
+    hall: '<path d="M3 21V9h3v2h3V7h2V4h2v3h2v4h3V9h3v12z"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/>', reading: '<path d="M12 6.500C9 4.500 6 4.500 3 5v14c3-.5 6-.5 9 1.500 3-2 6-2 9-1.500V5c-3-.5-6-.5-9 1.500zM12 6.500v14"/>',
+    next: '<path d="M7 3h10v18l-5-4.500L7 21z"/>', fav: '<path d="M12 20S4 14.500 4 8.800A4.300 4.300 0 0 1 12 6.700a4.300 4.300 0 0 1 8 2.100C20 14.500 12 20 12 20z"/>', read: '<circle cx="12" cy="12" r="9"/><path d="m8 12.500 2.800 2.800L16.500 9"/>',
+    want: '<path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z"/>', search: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 21 21"/>', import: '<path d="M12 3v11m0 0-4-4m4 4 4-4M4 16v4h16v-4"/>',
+    list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', left: '<path d="m15 5-7 7 7 7"/>', right: '<path d="m9 5 7 7-7 7"/>',
+    crown: '<path d="M3 8l4.500 4L12 5l4.500 7L21 8l-2 11H5z"/>', cat: '<path d="M5 20c-1.500-3-1.500-9 0-15l4 3.500h6L19 5c1.500 6 1.500 12 0 15z"/><path d="M9 13v1M15 13v1M11 17h2"/>', book: '<path d="M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM4 18a2 2 0 0 1 2-2h13"/>', moon: '<path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/>', rose: '<circle cx="12" cy="9" r="5.500"/><path d="M12 9a2 2 0 1 1 2-2c0 2.500-2 4-4.500 3.500M12 14.500V22M12 19c2 0 4-1 5-3M12 20.500c-2 0-3.500-.8-4.500-2.500"/>', shield: '<path d="M12 3l8 2.500V12c0 5-3.500 7.500-8 9.500C7.500 19.500 4 17 4 12V5.500zM12 3v18M4 11h16"/>',
+  };
+  const icon = n => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[n] || ICON.crown}</svg>`; return t.content.firstChild; };
+  const ABOUT = { reading: "The books you're in the middle of", next: "The ones you can't wait to start", fav: 'Books you love most', read: 'Everything you have read', want: 'Books that sound good, for someday' };
+  document.querySelectorAll('[data-i]').forEach(e => e.append(icon(e.dataset.i)));
+  $('openSearch').append(icon('search'), h('span', {}, 'Find ', h('span', { className: 'lg' }, 'or add '), 'a book')); $('openImport').append(icon('import'), 'Import'); $('openList').append(icon('list'), 'My books'); $('back').append(icon('hall'), 'Back to the hall'); $('prevB').append(icon('left')); $('nextB').append(icon('right'));
+  const plural = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? '' : 's'}`;
+
+  /* ---------- little message ---------- */
+  let toastT;
+  function toast(text, label, act) {
+    clearTimeout(toastT); (document.querySelector('dialog[open]') || document.body).append($('toast')); $('toast').replaceChildren(text, ...(label ? [h('button', { onclick: () => { $('toast').replaceChildren(); act(); } }, label)] : []));
+    toastT = setTimeout(() => $('toast').replaceChildren(), 6000);
+  }
+
+  /* ---------- dialogs ---------- */
+  const anyOpen = () => !!document.querySelector('dialog[open]');
+  const sync = () => { room.paused = anyOpen(); if (!anyOpen()) document.body.append($('toast')); welcome(); };
+  function openD(id) { document.querySelectorAll('dialog[open]').forEach(d => d.close()); $(id).showModal(); $('tip').hidden = true; sync(); }
+  document.querySelectorAll('dialog').forEach(d => {
+    d.addEventListener('close', sync); d.addEventListener('click', e => { if (e.target === d && down === d) d.close(); });
+    d.querySelector('.close')?.addEventListener('click', () => d.close());
+  });
+  let down; addEventListener('pointerdown', e => { down = e.target; }, true);
+
+  /* ---------- places ---------- */
+  function drawPlaces() {
+    const n = {}; store.books.forEach(b => { const p = Lib.placeOf(b); n[p] = (n[p] || 0) + 1; });
+    const here = room.ok ? room.where() : '';
+    $('places').replaceChildren(...PLACES.filter(p => room.ok || p[0] !== 'hall').map(([id, label]) => h('button', { onclick: () => goTo(id), 'aria-current': String(here === id), 'aria-label': id === 'hall' ? label : `${label}, ${plural(n[id] || 0, 'book')}` }, icon(id), label, n[id] ? h('i', {}, n[id].toLocaleString()) : '')));
+  }
+  function goTo(id) { if (room.ok) room.go(id); else { openList(id); } }
+  function welcome() { $('welcome').hidden = store.books.length > 0 || anyOpen() || (room.ok && room.where() !== 'hall'); }
+  let hinted = false; try { hinted = !!localStorage.getItem('castle-hinted'); } catch (e) { /* private window */ }
+  const learned = () => { hinted = true; $('hint').hidden = true; try { localStorage.setItem('castle-hinted', '1'); } catch (e) { /* private window */ } };
+  function signs(s) { // the card that says which shelf this is
+    const w = $('where'); w.hidden = $('back').hidden = !s; $('hint').hidden = true; if (!s) return;
+    const n = store.books.filter(b => Lib.placeOf(b) === s.place).length; w.querySelector('h2').textContent = Lib.placeName(s.place);
+    w.querySelector('p').textContent = n ? ABOUT[s.place] : { fav: 'Empty for now. Open a book and press the heart.', next: "Empty for now. Open a book you can't wait for and choose To be read." }[s.place] || 'Empty for now. Press the gold book to add one.';
+    const t = w.querySelector('.turn'); t.hidden = s.of < 2; t.querySelector('span').replaceChildren(h('b', {}, s.range), h('br'), `${s.at} of ${s.of}`); $('prevB').disabled = s.at < 2; $('nextB').disabled = s.at >= s.of;
+    if (n && !hinted) { $('hint').textContent = 'Tap a book to rate it, review it or move it. Drag to see more.'; $('hint').hidden = false; }
+  }
+  $('prevB').onclick = () => room.turn(-1); $('nextB').onclick = () => room.turn(1); $('back').onclick = () => room.go('hall');
+  room.on('pan', signs);
+  room.on('move', () => { drawPlaces(); welcome(); });
+  room.on('hover', (b, x, y) => { const t = $('tip'); if (!b) { t.hidden = true; return; } t.replaceChildren(h('b', {}, b.title), b.author); t.hidden = false; const w = t.offsetWidth; t.style.left = Math.max(8, Math.min(innerWidth - w - 8, x + 16)) + 'px'; t.style.top = Math.max(8, y - t.offsetHeight - 12) + 'px'; });
+  room.on('pick', b => takeDown(b.id));
+  room.on('add', p => openSearch('', p));
+  room.on('blank', p => toast('Those old ones are decoration. Your books have titles.', 'Add a book', () => openSearch('', p)));
+
+  /* ---------- pictures ---------- */
+  function cover(b, size, alt = '') {
+    const own = () => { const c = Lib.tex.cover(b, size === 'L' ? 400 : 120); c.className = 'c'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', alt || 'Cover'); return c; };
+    const url = Lib.coverURL(b, size); if (!url) return own();
+    const img = h('img', { className: 'c', alt, loading: 'lazy', referrerPolicy: 'no-referrer' }); img.onerror = () => img.replaceWith(own()); img.src = url; return img;
+  }
+
+  /* ---------- the open book ---------- */
+  let current = null, before = '';
+  async function takeDown(id) {
+    const b = store.byId(id); if (!b) return; learned();
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    if (room.ok) { if (room.where() !== Lib.placeOf(b)) { room.go(Lib.placeOf(b), { book: id }); await new Promise(r => setTimeout(r, 750)); } await room.pull(id); }
+    current = b; before = Lib.placeOf(b); drawBook(); openD('book'); $('book').scrollTop = 0; room.hideHeld();
+  }
+  const STAR = 'M20 5l4.6 9.6 10.4 1.4-7.6 7.3 1.9 10.4L20 28.700l-9.300 5 1.900-10.400L5 16l10.400-1.400z';
+  function stars(b) {
+    const say = h('span'), ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 200 44'); svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = `<defs><clipPath id="sc"><rect width="0" height="44"/></clipPath></defs>${[0, 1].map(k => `<g ${k ? 'clip-path="url(#sc)" fill="#e0a231"' : ''}>${[0, 1, 2, 3, 4].map(i => `<path transform="translate(${i * 40} 2)" d="${STAR}"/>`).join('')}</g>`).join('')}`;
+    const r = h('input', { type: 'range', min: 0, max: 5, step: .5, 'aria-label': 'Your rating' }); r.value = b.rating;
+    const clear = h('button', { className: 'link', type: 'button', onclick: () => { set(0); } }, 'Clear');
+    const show = () => { svg.querySelector('rect').setAttribute('width', b.rating * 40); say.textContent = b.rating ? `${b.rating} of 5` : b.status === 'read' ? 'Tap to rate' : 'Marks it as finished'; r.setAttribute('aria-valuetext', b.rating ? `${b.rating} of 5 stars` : 'Not rated'); clear.hidden = !b.rating; };
+    const set = v => { b.rating = v; r.value = v; show(); store.save(true); };
+    const at = e => { const q = r.getBoundingClientRect(); return Math.max(.5, Math.min(5, Math.ceil((e.clientX - q.left) / q.width * 10) / 2)); };
+    let on = false;
+    r.addEventListener('pointerdown', e => { e.preventDefault(); r.focus({ focusVisible: false }); on = true; r.setPointerCapture(e.pointerId); set(at(e)); }); r.addEventListener('pointermove', e => { if (on) set(at(e)); }); ['pointerup', 'pointercancel'].forEach(k => r.addEventListener(k, () => { on = false; rated(); }));
+    // Rating a book she hadn't marked yet means she has read it
+    const rated = () => { if (!b.rating || b.status === 'read') return; b.status = 'read'; if (!b.finished) b.finished = Lib.today(); store.save(true); drawBook(); $('book').querySelector('.stars input').focus({ focusVisible: false }); };
+    r.addEventListener('input', () => { if (!on) { set(+r.value); rated(); } }); show();
+    return h('div', { className: 'rate' }, h('b', {}, b.status === 'read' ? 'Your rating' : 'Rate it'), h('div', { className: 'stars' }, svg, r), say, clear);
+  }
+  function drawBook() {
+    const b = current, d = $('book'); d.style.setProperty('--cloth', Lib.cloth(b)[0]);
+    const save = () => store.save(true);
+    const field = (label, input) => h('label', { className: 'f' }, label, input);
+    const dateIn = (k, label) => field(label, h('input', { type: 'date', value: b[k], onchange: e => { b[k] = e.target.value; save(); } }));
+    const heart = h('button', { className: 'fav', type: 'button', 'aria-pressed': String(b.fav), onclick: () => { b.fav = !b.fav; save(); drawBook(); d.querySelector('.fav').focus(); } }); heart.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 14.500 4 8.800A4.300 4.300 0 0 1 12 6.700a4.300 4.300 0 0 1 8 2.100C20 14.500 12 20 12 20z"/></svg>'; heart.append(b.fav ? 'A favorite' : 'Add to favorites');
+    const pic = cover(b, 'L', `Cover of ${b.title}`), end = h('div', { className: 'end' });
+    const ask = () => end.replaceChildren(h('div', { className: 'warn' }, 'Remove this book, with its rating and review?', h('div', { className: 'row' }, h('button', { className: 'main', onclick: () => { const t = b.title, copy = { ...b }; current = null; store.remove(b.id); d.close(); toast(`Removed ${t}`, 'Undo', () => { store.books.push(copy); store.save(); }); } }, 'Remove'), h('button', { className: 'plain', onclick: drawEnd }, 'Keep it'))));
+    const drawEnd = () => end.replaceChildren(...[b.grId && h('a', { className: 'link', href: 'https://www.goodreads.com/book/show/' + b.grId, target: '_blank', rel: 'noopener' }, 'See on Goodreads'), h('button', { className: 'link', onclick: ask }, 'Remove book')].filter(Boolean)); drawEnd();
+    const left = h('div', { className: 'lp' }, pic, h('h2', { id: 'bTitle' }, b.title), h('p', { className: 'by' }, b.author || 'Unknown author'), h('p', { className: 'meta' }, [b.series, b.year && `First published ${b.year}`, b.pages && plural(b.pages, 'page')].filter(Boolean).join(', ')), end);
+
+    const seg = h('fieldset', { className: 'seg' }, h('legend', {}, b.fav ? "It's on your Favorites shelf. Have you read it?" : 'Which shelf?'), ['want', 'next', 'reading', 'read'].map(s => h('label', {}, h('input', { type: 'radio', name: 'shelf', value: s, checked: b.status === s, onchange: () => {
+      b.status = s; if (s === 'read' && !b.finished) b.finished = Lib.today(); if (s === 'reading' && !b.started) b.started = Lib.today(); save(); drawBook(); d.querySelector('.seg input:checked').focus();
+    } }), icon(s), Lib.SHELVES[s])));
+    const review = h('textarea', { rows: 4, value: b.review, placeholder: b.status === 'read' ? 'What did you think of it?' : 'Write a review, or a note about why you want to read it', oninput: e => { b.review = e.target.value; save(); } });
+    const bits = [];
+    if (b.status === 'reading') bits.push(h('div', { className: 'two' }, field(b.pages ? `Page you're on, of ${b.pages}` : "Page you're on", h('input', { type: 'number', min: 0, max: b.pages || 9999, inputMode: 'numeric', value: b.page || '', oninput: e => { b.page = Math.max(0, Math.min(b.pages || 9999, +e.target.value || 0)); save(); } })), dateIn('started', 'Started')));
+    if (b.status === 'read') bits.push(h('div', { className: 'two' }, dateIn('started', 'Started'), dateIn('finished', 'Finished')));
+    const right = h('div', { className: 'rp' }, h('div', { className: 'bar' }, heart, h('button', { className: 'done', onclick: () => d.close() }, 'Save and put back')), stars(b), field('Your review', review), seg, bits);
+    d.replaceChildren(h('div', { className: 'pages' }, left, right));
+    if (!b.cover && !b.coverTried) Lib.fetchCover(b).then(ok => { if (ok && current === b) d.querySelector('.lp .c')?.replaceWith(cover(b, 'L', `Cover of ${b.title}`)); }).catch(() => {});
+  }
+  $('book').addEventListener('close', async () => {
+    const b = current; current = null; const moved = b && Lib.placeOf(b) !== before;
+    if (!moved) await room.putBack();
+    store.save(); if (moved) await room.putBack();
+    if (moved) toast(`Moved to ${Lib.placeName(Lib.placeOf(b))}`, room.ok ? 'Go there' : '', () => room.go(Lib.placeOf(b), { book: b.id }));
+  });
+
+  /* ---------- search ---------- */
+  $('putOn').append(...['want', 'next', 'reading', 'read'].map(s => h('option', { value: s }, Lib.SHELVES[s])), h('option', { value: 'fav' }, 'Favorites'));
+  let ctl = null;
+  function openSearch(q = '', place) { if (place && place !== 'hall') $('putOn').value = place; $('q').value = q; $('results').replaceChildren(q ? '' : h('p', {}, 'Type a title or an author. You can also find books already on your shelves.')); openD('search'); $('q').focus(); if (q) mine(q); }
+  const line = (b, act) => h('div', { className: 'hit' }, cover(b, 'M'), h('div', {}, h('b', {}, b.title), h('span', {}, [b.author, b.year || ''].filter(Boolean).join(', '))), act);
+  function putBook(b) { const p = $('putOn').value, fav = p === 'fav', status = fav ? 'read' : p; return store.add({ ...b, fav, status, coverTried: false, started: status === 'reading' ? Lib.today() : '' }); }
+  function addButton(b) {
+    const have = store.find(b);
+    if (have) return h('button', { className: 'plain', onclick: () => takeDown(have.id) }, 'Open');
+    const btn = h('button', { className: 'main', onclick: () => { const n = putBook(b); const o = h('button', { className: 'plain', onclick: () => takeDown(n.id) }, 'Open'); btn.replaceWith(o); o.focus(); o.closest('.hit')?.querySelector('span').append(`. Added to ${Lib.placeName(Lib.placeOf(n))}`); } }, 'Add'); return btn;
+  }
+  function byHand(q) {
+    const t = h('input', { placeholder: 'Title', 'aria-label': 'Title', required: true, value: q }), a = h('input', { placeholder: 'Author', 'aria-label': 'Author' });
+    return [h('h3', {}, "Can't find it? Add it yourself"), h('form', { className: 'byhand', onsubmit: e => { e.preventDefault(); if (!t.value.trim()) return; const n = putBook({ title: t.value, author: a.value }); takeDown(n.id); } }, t, a, h('button', { className: 'main' }, 'Add book'))];
+  }
+  function mine(q) { const m = store.books.filter(b => Lib.matches(b, q)).sort(Lib.byAuthor).slice(0, 8); $('results').replaceChildren(...(m.length ? [h('h3', {}, 'On your shelves'), ...m.map(b => line(b, h('button', { className: 'plain', onclick: () => takeDown(b.id) }, 'Open')))] : [])); return m; }
+  async function web() {
+    const q = $('q').value.trim(); if (!q) return; ctl?.abort(); const my = ctl = new AbortController(); mine(q);
+    const box = h('div', { 'aria-live': 'polite' }, h('p', {}, 'Looking through the big libraries…')); $('results').append(box);
+    try {
+      const r = (await Lib.searchBooks(q, my.signal)).filter(b => !store.find(b)); if (my !== ctl) return;
+      box.replaceChildren(...(r.length ? [h('h3', {}, 'More books'), ...r.map(b => line(b, addButton(b)))] : [h('p', {}, 'No other books found. Check the spelling, or try just the title.')]), ...byHand(q));
+    } catch (e) { if (my !== ctl || my.signal.aborted) return; box.replaceChildren(h('p', {}, "Book search didn't answer. Check the internet connection and press Search again, or add the book below."), ...byHand(q)); }
+  }
+  $('sForm').addEventListener('submit', e => { e.preventDefault(); clearTimeout(typeT); web(); });
+  let typeT; $('q').addEventListener('input', () => { clearTimeout(typeT); ctl?.abort(); const q = $('q').value.trim(); if (!q) { $('results').replaceChildren(); return; } mine(q); if (q.length > 2) typeT = setTimeout(web, 700); });
+
+  /* ---------- list ---------- */
+  let shelf = '';
+  const chips = () => $('lShelf').replaceChildren(...[['', 'All'], ...PLACES.slice(1)].map(([v, l]) => h('button', { 'aria-pressed': String(shelf === v), onclick: () => { shelf = v; shown = 100; chips(); drawList(); } }, l)));
+  let shown = 100;
+  function drawList() {
+    const q = $('lq').value.trim(), s = shelf, by = $('lSort').value, B = store.books;
+    const desc = k => (a, b) => (a[k] < b[k] ? 1 : a[k] > b[k] ? -1 : Lib.byAuthor(a, b));
+    const l = B.filter(b => (!s || Lib.placeOf(b) === s || (s !== 'fav' && b.status === s)) && (!q || Lib.matches(b, q))).sort({ author: Lib.byAuthor, title: (a, b) => a.title.localeCompare(b.title), rating: desc('rating'), finished: desc('finished'), added: desc('added') }[by]);
+    $('rows').replaceChildren(...(l.length ? l.slice(0, shown).map(b => h('button', { className: 'rowb', onclick: () => takeDown(b.id) }, h('u', { style: `background:${Lib.cloth(b)[0]}` }), h('div', {}, h('b', {}, b.title), h('span', {}, b.author)), h('span', { className: 'sh' }, b.fav ? 'Favorites' : Lib.SHELVES[b.status]), h('em', {}, b.rating ? '★'.repeat(Math.floor(b.rating)) + (b.rating % 1 ? '½' : '') : ''))) : [h('p', {}, B.length ? 'No books match. Try another shelf or fewer words.' : 'No books yet. Search for one, or bring in your Goodreads list.')]), ...(l.length > shown ? [h('p', {}, h('button', { className: 'plain', onclick: () => { shown += 200; drawList(); } }, `Show more (${l.length - shown} left)`))] : []));
+  }
+  function openList(s = '') { shelf = s === 'hall' ? '' : s; shown = 100; chips(); drawList(); openD('list'); }
+  ['lq', 'lSort'].forEach(i => $(i).addEventListener('input', () => { shown = 100; drawList(); }));
+
+  /* ---------- bringing books in ---------- */
+  $('phoneNote').hidden = !matchMedia('(pointer: coarse)').matches;
+  $('pasteOn').append(...['want', 'next', 'reading', 'read'].map(s => h('option', { value: s }, Lib.SHELVES[s])));
+  function openImport(p) { $('tGood').setAttribute('aria-pressed', String(!p)); $('tPaste').setAttribute('aria-pressed', String(!!p)); $('pGood').hidden = !!p; $('pPaste').hidden = !p; $('gOut').replaceChildren(); if (!$('import').open) openD('import'); }
+  $('tGood').onclick = () => openImport(false); $('tPaste').onclick = () => openImport(true);
+  function confirmBooks(books, odd) { // says exactly what will happen, then one big button
+    const c = s => books.filter(b => b.status === s && !b.fav).length, fresh = books.filter(b => !store.find(b)).length, favs = books.filter(b => b.fav).length;
+    const li = (i, n, t) => n > 0 && h('li', {}, icon(i), h('b', {}, n.toLocaleString()), t), out = $('gOut');
+    out.replaceChildren(h('div', { className: 'got' }, h('h3', {}, `Found ${plural(books.length, 'book')}`), h('ul', {}, li('read', c('read'), 'Finished'), li('fav', favs, 'Favorites'), li('reading', c('reading'), 'Reading now'), li('next', c('next'), 'To be read'), li('want', c('want'), 'Want to read'),
+      fresh < books.length && h('li', { className: 's' }, `${(books.length - fresh).toLocaleString()} already here. Your ratings and reviews for those stay as they are.`), odd > 0 && h('li', { className: 's' }, `${odd} came from a Goodreads shelf you made, so check where they landed.`)),
+    h('button', { className: 'main', onclick: () => { const r = store.merge(books); $('import').close(); out.replaceChildren(); $('paste').value = ''; if (room.ok) room.go('hall'); toast(r.added ? `${plural(r.added, 'book')} put on your shelves` : 'Nothing new. Your shelves are up to date.'); Lib.fillCovers(); } }, fresh ? `Put ${plural(fresh, 'book')} on my shelves` : 'Update my books')));
+    out.querySelector('.main').focus({ preventScroll: true }); out.scrollIntoView({ block: 'nearest' });
+  }
+  async function readCSV(file) {
+    if (!file) return; if (/\.json$/i.test(file.name)) return loadBackup(file); openImport(false);
+    try { const { books, odd } = Lib.readGoodreads(await file.text()); if (!books.length) throw 0; confirmBooks(books, odd); }
+    catch (e) { $('gOut').replaceChildren(h('p', { className: 'warn' }, `${file.name} isn't the Goodreads file. Look in Downloads for one called goodreads_library_export.csv.`)); }
+  }
+  $('csv').addEventListener('change', e => { const f = e.target.files[0]; readCSV(f); e.target.value = ''; });
+  $('pasteGo').onclick = () => { const l = Lib.readList($('paste').value).map(b => ({ ...b, status: $('pasteOn').value, fav: false })); if (l.length) confirmBooks(l, 0); else $('gOut').replaceChildren(h('p', { className: 'warn' }, 'Type or paste at least one title first.')); };
+  // The file can be dropped anywhere on the page
+  ['dragover', 'dragleave', 'drop'].forEach(k => addEventListener(k, e => { if (!e.dataTransfer?.types.includes('Files')) return; e.preventDefault(); $('drop').classList.toggle('over', k === 'dragover'); if (k === 'dragover' && !$('import').open) openImport(false); if (k === 'drop') readCSV(e.dataTransfer.files[0]); }));
+
+  /* ---------- more ---------- */
+  $('mSave').onclick = () => { const a = h('a', { href: URL.createObjectURL(new Blob([store.exportText()], { type: 'application/json' })), download: `castle-library-${Lib.today()}.json` }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('Backup saved to your downloads'); };
+  $('mLoad').onclick = () => $('mFile').click();
+  async function loadBackup(f) { try { const r = store.restore(await f.text()); document.querySelectorAll('dialog[open]').forEach(d => d.close()); drawMe(); room.rename(); toast(`Backup loaded. ${plural(r.added, 'book')} added.`); } catch (x) { toast("That file isn't a library backup"); } }
+  $('mFile').onchange = e => { const f = e.target.files[0]; if (f) loadBackup(f); e.target.value = ''; };
+
+  /* ---------- profile ---------- */
+  const COLORS = [['#7d1f2b', 'Red'], ['#1f4a5c', 'Blue'], ['#2f5a3a', 'Green'], ['#5a3170', 'Purple'], ['#a8492a', 'Orange'], ['#8a6414', 'Gold']];
+  function drawMe() {
+    const p = store.profile, who = p.name || 'Guest';
+    document.querySelectorAll('.me').forEach(e => { e.style.backgroundColor = p.color; e.style.backgroundImage = p.photo ? `url(${p.photo})` : 'none'; e.replaceChildren(p.photo ? '' : icon(p.icon)); });
+    document.querySelector('.who').textContent = who; $('openMe').setAttribute('aria-label', `Your profile, ${who}`);
+    $('name').textContent = document.title = store.name; $('uLib').placeholder = store.customName ? 'The Castle Library' : store.name;
+  }
+  let plaqueT; const setMe = ch => { if (!store.setProfile({ ...store.profile, ...ch }, $('uLib').value)) toast("This browser isn't saving. Turn off private browsing."); drawMe(); picks(); clearTimeout(plaqueT); plaqueT = setTimeout(() => room.rename(), 500); };
+  function picks() {
+    const p = store.profile, keep = document.activeElement?.closest('.pick') && document.activeElement.getAttribute('aria-label');
+    $('uIcons').replaceChildren(...['crown', 'cat', 'book', 'moon', 'rose', 'shield'].map(i => h('button', { type: 'button', 'aria-label': i, 'aria-pressed': String(!p.photo && p.icon === i), onclick: () => setMe({ icon: i, photo: '' }) }, icon(i))), h('button', { type: 'button', className: 'txt', 'aria-pressed': String(!!p.photo), onclick: () => $('uPhoto').click() }, 'Use a photo'));
+    $('uColors').replaceChildren(...COLORS.map(([c, n]) => h('button', { type: 'button', style: `background:${c}`, 'aria-label': n, 'aria-pressed': String(p.color === c), onclick: () => setMe({ color: c }) }))); $('uColors').hidden = !!p.photo;
+    if (keep) document.querySelector(`.pick [aria-label="${keep}"]`)?.focus();
+  }
+  $('uPhoto').onchange = e => { const f = e.target.files[0]; if (!f) return; const i = new Image(), u = URL.createObjectURL(f); i.onload = () => { const c = document.createElement('canvas'), s = Math.min(i.naturalWidth, i.naturalHeight); c.width = c.height = 192; c.getContext('2d').drawImage(i, (i.naturalWidth - s) / 2, (i.naturalHeight - s) / 2, s, s, 0, 0, 192, 192); URL.revokeObjectURL(u); setMe({ photo: c.toDataURL('image/jpeg', .85) }); }; i.onerror = () => toast("That picture can't be opened. Try a JPG or PNG."); i.src = u; e.target.value = ''; };
+  $('uName').addEventListener('input', e => setMe({ name: e.target.value })); $('uLib').addEventListener('input', () => setMe({})); $('uForm').addEventListener('submit', e => { e.preventDefault(); $('me').close(); });
+  $('openMe').onclick = () => {
+    const B = store.books, read = B.filter(b => b.status === 'read'), y = Lib.today().slice(0, 4), ty = read.filter(b => b.finished.startsWith(y)), rated = B.filter(b => b.rating);
+    $('stats').replaceChildren(...[[B.length, 'books in all'], [read.length, 'finished'], [ty.length, `finished in ${y}`], [rated.length ? (rated.reduce((a, b) => a + b.rating, 0) / rated.length).toFixed(1) : 'None', 'average rating']].map(([n, t]) => h('div', {}, h('dt', {}, t), h('dd', {}, n.toLocaleString()))));
+    $('uName').value = store.profile.name; $('uLib').value = store.customName; picks(); openD('me');
+  };
+  const flip = (id, v) => { $(id).setAttribute('aria-pressed', String(v)); $(id).querySelector('em').textContent = v ? 'On' : 'Off'; };
+  try { if (localStorage.getItem('castle-fast')) { room.fast = true; flip('mFast', true); } } catch (e) { /* private window */ }
+  $('mFast').onclick = () => { const v = $('mFast').getAttribute('aria-pressed') !== 'true'; if (room.ok) room.setFast(v); flip('mFast', v); try { v ? localStorage.setItem('castle-fast', '1') : localStorage.removeItem('castle-fast'); } catch (e) { /* private window */ } };
+  // A crackling fire, made from noise
+  let audio = null;
+  $('mSound').onclick = () => {
+    if (audio) { audio.close(); audio = null; } else {
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return; audio = new C(); const n = audio.sampleRate * 8, buf = audio.createBuffer(1, n, audio.sampleRate), d = buf.getChannelData(0); let low = 0;
+      for (let i = 0; i < n; i++) { low = low * .985 + (Math.random() * 2 - 1) * .015; d[i] = low * 1.6; }
+      for (let k = 0; k < 90; k++) { const at = Math.random() * (n - 3000) | 0, len = 60 + Math.random() * 900, v = Math.random() ** 3 * .5; for (let i = 0; i < len; i++) d[at + i] += (Math.random() * 2 - 1) * v * Math.exp(-i / len * 6); }
+      const s = audio.createBufferSource(), g = audio.createGain(); s.buffer = buf; s.loop = true; g.gain.value = .5; s.connect(g).connect(audio.destination); s.start();
+    }
+    flip('mSound', !!audio);
+  };
+
+  $('openSearch').onclick = () => openSearch('', room.ok ? room.where() : ''); $('wFind').onclick = () => openSearch();
+  $('openList').onclick = () => openList();
+  $('wGood').onclick = $('openImport').onclick = () => openImport(false); $('wPaste').onclick = () => openImport(true);
+  addEventListener('keydown', e => { if (e.key === '/' && !anyOpen()) { e.preventDefault(); openSearch(); } if (e.key === 'Escape' && !anyOpen() && room.ok) room.go('hall'); });
+
+  /* ---------- begin ---------- */
+  store.onChange(ok => { room.layout(store.books); drawPlaces(); welcome(); if (!ok) toast("This browser isn't saving. Turn off private browsing, or save a backup."); });
+  const spines = [['#7d1f2b', 92], ['#1f4a5c', 104], ['#b98a2e', 84], ['#2f5a3a', 98], ['#4b2a5e', 106], ['#a8492a', 88], ['#22335f', 100], ['#8c3b46', 82], ['#176661', 95], ['#6d2a4f', 103]].map(([c, t]) => { const u = document.createElement('u'); u.style.cssText = `background-color:${c};height:${t}px`; return u; });
+  document.querySelector('.stack').append(...spines);
+  let shelved = 0, due = 0; const drip = setInterval(() => { if (shelved < due) spines[shelved++].classList.add('in'); }, 70);
+  const step = (f, text) => { due = Math.round(f * spines.length); $('loadText').textContent = text; };
+  const pause = ms => new Promise(r => setTimeout(r, ms)), t0 = performance.now();
+  (async () => {
+    store.load(); drawMe(); step(.1, 'Finding the keys');
+    try { await Promise.all(['600 40px "Grenze Gotisch"', '700 40px Alegreya', '500 40px "Alegreya Sans"', '700 40px "Alegreya Sans"'].map(f => document.fonts.load(f))); } catch (e) { /* falls back to Georgia */ }
+    let ok = false; try { ok = await room.start($('room'), step); } catch (e) { console.error(e); } if (!ok) room.ok = false;
+    step(1, 'Come in'); await pause(Math.max(500, 1500 - (performance.now() - t0))); while (shelved < spines.length) await pause(60); await pause(350); clearInterval(drip);
+    drawPlaces(); welcome(); if (room.ok) room.run();
+    $('loader').classList.add('open'); await pause(matchMedia('(prefers-reduced-motion: reduce)').matches ? 50 : 1050); $('loader').classList.add('gone'); setTimeout(() => { $('loader').hidden = true; }, 500);
+    if (!room.ok) { $('room').hidden = true; if (store.books.length) openList(); toast("This device can't draw the 3D room, so your books are shown as a list."); }
+    navigator.storage?.persist?.().catch(() => {});
+    if (store.books.length) Lib.fillCovers();
+  })();
+})();
