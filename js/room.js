@@ -1,6 +1,6 @@
 /* The castle hall in 3D: walls, fire, shelves, and every book standing on them. */
 (() => {
-  const T = Lib.tex, H = Lib.hall, R = Lib.room = { ok: false, paused: false, fast: false };
+  const T = Lib.tex, H = Lib.hall, R = Lib.room = { ok: false, paused: false, fast: false, spines: true };
   const { PITCH, BAYW, ROWS, FACE, rowY, mats, HALF } = H, OWN = 5, USABLE = 2.42;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let THREE, renderer, scene, cam, el, built, booksGroup, nb = 0, glow = null;
@@ -56,7 +56,7 @@
     A.drop = () => A.pages.forEach(p => { p.tex.dispose(); p.mat.dispose(); });
     return A;
   }
-  const spineSig = b => [b.title, b.author, b.rating, b.pages, b.tint].join('|'), paintSpine = (g, x, y, w, h, b) => { const d = dims(b); T.spine(g, x, y, w, h, b, d.t / d.h); };
+  const tagSig = b => { const d = Lib.dueIn(b); return d ? b.due + d.level : ''; }, spineSig = b => [b.title, b.author, b.rating, b.pages, b.tint, tagSig(b)].join('|'), paintSpine = (g, x, y, w, h, b) => { const d = dims(b); T.spine(g, x, y, w, h, b, d.t / d.h); };
   let fronts = null, spines = null, spineBig = true;
   const frontMat = map => { const m = bookMat(map); m.bumpMap = null; m.roughness = .5; m.color.set('#d6d2cc'); m.onBeforeCompile = s => { s.vertexShader = 'attribute vec4 cell;\n' + s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = vMapUv * cell.zw + cell.xy;'); }; m.customProgramCacheKey = () => 'front'; return m; };
   // Face-out book: front board, back board, pages between
@@ -76,9 +76,9 @@
   function pump() {
     let b = null; for (const x of wanted.values()) { if (focus && Lib.placeOf(x) === focus.place) { b = x; break; } b = b || x; } if (!b) return false;
     wanted.delete(b.id); loading++; const id = b.cover;
-    Lib.loadCover(b).then(img => {
+    Lib.loadCover(b, itemById.get(b.id)?.face ? 'M' : 'S').then(img => {
       if (b.cover !== id) return; const t = T.tint(img); if (t !== b.tint) { b.tint = t; clearTimeout(tintT); tintT = setTimeout(() => Lib.store.save(true), 1500); }
-      const c = fronts.cells.get(b.id); if (c) { patches.push(fronts.redo(b, img)); c.shown = id; } if (spines.cells.has(b.id)) patches.push(spines.redo(b));
+      const c = itemById.get(b.id)?.face && fronts.cells.get(b.id); if (c) { patches.push(fronts.redo(b, img)); c.shown = id; } if (spines.cells.has(b.id)) patches.push(spines.redo(b));
     }).catch(() => failed.add(b.id + id)).finally(() => { loading--; pump(); });
     return true;
   }
@@ -92,14 +92,15 @@
 
   let blankMat, blankN, geoB, geoF, signs3d = [];
   const COVER = { w: .305, h: .457, slot: .345 };
-  let pages = {}, win = { read: 0, want: 0, fav: 0, next: 0 }, shelved = [];
-  const COUNT = { read: 4, want: 4, fav: 1, next: 1 };
+  let pages = {}, win = { read: 0, want: 0, fav: 0, next: 0, arc: 0 }, shelved = [];
+  const COUNT = { read: 4, want: 3, fav: 1, next: 1, arc: 1 };
   R.layout = books => {
     if (!R.ok) return; shelved = books;
-    const by = { fav: [], next: [], read: [], want: [], reading: [], stack: [] }, face = !R.spines;
+    const by = { fav: [], next: [], read: [], want: [], reading: [], stack: [], arc: [] }, face = !R.spines;
     [...books].sort(Lib.byAuthor).forEach(b => by[Lib.placeOf(b)].push(b));
+    by.arc.sort(Lib.byDue);
     const wide = b => (face ? COVER.slot : dims(b).t + .004);
-    for (const p of ['read', 'want', 'fav', 'next']) { // a page is what fits in one bookcase
+    for (const p of ['read', 'want', 'fav', 'next', 'arc']) { // a page is what fits in one bookcase
       const rows = [[]]; let x = 0; for (const b of by[p]) { const w = wide(b); if (x + w > USABLE) { rows.push([]); x = 0; } rows[rows.length - 1].push([b, x + w / 2]); x += w; }
       const L = pages[p] = []; if (by[p].length) for (let i = 0; i < rows.length; i += OWN) L.push(rows.slice(i, i + OWN)); if (rows.length % OWN === 0 && x + .17 > USABLE) L.push([]); // room for the gold book
     }
@@ -141,7 +142,7 @@
       if (used) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.7, .32), new THREE.MeshStandardMaterial({ map: tex(T.sign(Lib.placeName(p), pages[p].length > 1 ? ranges[p][j] : '')), transparent: true, emissive: '#5a3310', emissiveIntensity: .7, roughness: .5 })); m.userData.own = true; m.applyMatrix4(new THREE.Matrix4().makeTranslation(0, 4.02, .57).premultiply(bay.M)); booksGroup.add(m); }
     }
     { // the table
-      if (face && by.reading.length && by.reading.length < 6) { // propped up, showing their covers
+      if (by.reading.length && by.reading.length < 6) { // propped up, showing their covers
         const s = stations.reading, n = by.reading.length, step = .38, M = at(s.table.x, 0, s.table.z), x0 = -(n * step + ADD) / 2;
         by.reading.forEach((b, i) => { items.push({ b, M, x: x0 + step * (i + .5), y: s.table.y + COVER.h / 2, z: .1, w: COVER.w, h: COVER.h, d: dims(b).t * .8, n: s.n, s: 0, face: 1, tilt: -.2 }); const m = new THREE.Mesh(new THREE.BoxGeometry(.05, .3, .2), mats.woodDark); m.position.set(s.table.x + x0 + step * (i + .5), s.table.y + .13, s.table.z - .06); m.rotation.x = -.2; m.castShadow = true; booksGroup.add(m); });
         addBook('reading', M, x0 + n * step + .02, s.table.y, .1);
@@ -167,7 +168,7 @@
       list.forEach((it, i) => { cell.set(cellOf(it), i * 4); it.mesh = m; it.i = i; place(it); }); g.setAttribute('cell', new THREE.InstancedBufferAttribute(cell, 4)); m.userData.list = list; m.castShadow = m.receiveShadow = true; booksGroup.add(m); m.updateMatrixWorld(); return m;
     };
     const F = items.filter(i => i.face), B = items.filter(i => !i.face), big = B.length <= 200;
-    fronts = fronts || sheet(160, 246, 8, frontMat, T.front, b => [b.title, b.author, b.cover ? b.cover.slice(0, 40) + b.cover.length : ''].join('|'));
+    fronts = fronts || sheet(160, 246, 8, frontMat, T.front, b => [b.title, b.author, b.cover ? b.cover.slice(0, 40) + b.cover.length : '', tagSig(b)].join('|'));
     if (!spines || big !== spineBig) { spines?.drop(); spineBig = big; spines = big ? sheet(102, 682, 3, bookMat, paintSpine, spineSig) : sheet(64, 512, 8, bookMat, paintSpine, spineSig); }
     fronts.ensure(F.map(i => i.b)); spines.ensure(B.map(i => i.b)); geoB = geoB || bookGeo(); geoF = geoF || frontGeo(); bookMeshes = [];
     for (const [A, list, geo] of [[fronts, F, geoF], [spines, B, geoB]]) A.pages.forEach((p, n) => { const l = list.filter(it => A.cells.get(it.b.id).page === n); if (l.length) bookMeshes.push(mk(geo, p.mat, l, it => A.cells.get(it.b.id).uv)); });
@@ -260,7 +261,8 @@
     const g = new THREE.Group(), part = (w, h, d, x, y, z, m) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x, y, z); g.add(q); }, h = it.h, w = it.face ? it.d : it.w, d = it.face ? it.w : it.d, e = .006;
     part(e, h, d, w / 2 - e / 2, 0, 0, [cv, cloth, cloth, cloth, cloth, cloth]); part(e, h, d, -w / 2 + e / 2, 0, 0, cloth); part(w - e * 2, h - .02, d - .02, 0, 0, 0, page);
     const sg = new THREE.CylinderGeometry(w / 2, w / 2, h, 16, 1, true, -Math.PI / 2, Math.PI); sg.scale(1, 1, .35); const sq = new THREE.Mesh(sg, sm); sq.position.z = d / 2 - .002; g.add(sq);
-    if (it.b.cover) Lib.loadCover(it.b).then(i => { const c = document.createElement('canvas'); c.width = 400; c.height = 600; c.getContext('2d').drawImage(i, 0, 0, 400, 600); cv.map.dispose(); cv.map = tex(c); cv.needsUpdate = true; }).catch(() => {});
+    g.userData.ready = !it.b.cover; const ok = () => { g.userData.ready = true; };
+    if (it.b.cover) Lib.loadCover(it.b).then(i => { const c = document.createElement('canvas'); c.width = 400; c.height = 600; c.getContext('2d').drawImage(i, 0, 0, 400, 600); cv.map.dispose(); cv.map = tex(c); cv.needsUpdate = true; }).catch(() => {}).finally(ok);
     return g;
   }
   const ease = t => (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -278,7 +280,8 @@
   function stepHeld(dt) {
     if (!held || !held.dir) return;
     held.place0 = held.place0 || Lib.placeOf(held.it.b);
-    held.t = Math.max(0, Math.min(1, held.t + held.dir * dt / .95));
+    held.t = Math.max(0, Math.min(1, held.t + held.dir * dt / .95)); held.wait = (held.wait || 0) + dt;
+    if (held.dir > 0 && !held.m.userData.ready && held.wait < 2.2) held.t = Math.min(held.t, .3); // half off the shelf until its real cover is here
     const t = held.t, out = ease(Math.min(1, t / .38)), fly = ease(Math.max(0, (t - .3) / .7)), n = held.it.n;
     const p1 = held.p0.clone().addScaledVector(n, .44 * out);
     const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), p2 = cam.position.clone().addScaledVector(fwd, .95 / Math.min(1, aspect() * 1.25));
@@ -339,7 +342,7 @@
   let last = 0, slow = 0, ratio = 1;
   function resize() { if (!el.clientWidth) return; renderer.setPixelRatio(ratio); renderer.setSize(el.clientWidth, el.clientHeight, false); glow?.size(el.clientWidth * ratio | 0, el.clientHeight * ratio | 0); cam.aspect = aspect(); cam.updateProjectionMatrix(); if (focus) clampFocus(); aim(); }
   R.step = dt => { // one frame
-    clock += dt; stepHeld(dt); sendPatches();
+    clock += dt; stepHeld(dt); sendPatches(); if (lightened !== R.fast) lighten();
     const k = 1 - Math.exp(-dt * 4.2);
     cam.position.lerp(goal.p, k); cam.quaternion.slerp(goal.q, k); if (Math.abs(cam.fov - goal.fov) > .01) { cam.fov += (goal.fov - cam.fov) * k; cam.updateProjectionMatrix(); }
     for (const it of R.live || []) { it.s += (it.want - it.s) * Math.min(1, dt * 14); place(it); }
@@ -350,11 +353,14 @@
       const f = .86 + .09 * Math.sin(clock * 9.1) + .06 * Math.sin(clock * 14.7 + 1) + .05 * Math.sin(clock * 23.3); lights.fire.intensity = FIRE * f; lights.hearth.intensity = 9 * f; mats.flame.size = .2 + .012 * Math.sin(clock * 11); mats.halo.opacity = .75 + .1 * Math.sin(clock * 5.3);
       dust.rotation.y = clock * .012; dust.position.y = Math.sin(clock * .2) * .15; if (R.cat) R.cat.scale.y = 1.3 * (1 + .018 * Math.sin(clock * 1.7));
     }
-    Lib.outside.tick(clock); if (Lib.outside.group) { const side = focus && (focus.place === 'read' || focus.place === 'want'); Lib.outside.group.visible = !side || cam.position.z < 0; built.glass.opacity += ((Math.abs(cam.position.z) < 1.3 ? 0 : 1) - built.glass.opacity) * k; }
+    Lib.outside.tick(clock); if (Lib.outside.group) { const side = focus && (focus.place === 'read' || focus.place === 'want'); Lib.outside.group.visible = !side || cam.position.z < 0; Lib.outside.near(out || cam.position.z < 2); built.glass.opacity += ((Math.abs(cam.position.z) < 1.3 ? 0 : 1) - built.glass.opacity) * k; }
     lantern.position.copy(cam.position).add(new THREE.Vector3(0, .5, 0)); lantern.intensity += ((focus ? 4.2 : out ? 2.6 : 0) - lantern.intensity) * k;
     if (glow && !R.fast) glow.render(scene, cam, EXPO); else { renderer.setRenderTarget(null); renderer.render(scene, cam); }
   };
   const EXPO = 1.15, FIRE = 44;
+  // Simpler picture: no glow, fewer lights, no moving shadows of the fire, and the view outside only when standing in it
+  function lighten() { const f = R.fast; lights.fire.castShadow = !f; lights.sky.visible = lights.far.visible = lights.hearth.visible = !f; if (dust) dust.visible = !f; lightened = f; freshShadows(); }
+  let lightened = false;
   R.setFast = v => { R.fast = v; ratio = Math.min(devicePixelRatio || 1, v ? 1 : 2); slow = 0; resize(); };
   function loop(now) {
     if (!R.manual) requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now;
@@ -377,7 +383,7 @@
     lights.hemi = new THREE.HemisphereLight('#ffd6b0', '#5a3826', .6); scene.add(lights.hemi);
     const P = (c, i, x, y, z, d) => { const l = new THREE.PointLight(c, i, d, 1.7); l.position.set(x, y, z); scene.add(l); return l; };
     lights.fire = P('#ff8f45', FIRE, 0, .95, 1.75, 17); lights.fire.castShadow = true; lights.fire.shadow.mapSize.set(1024, 1024); lights.fire.shadow.bias = -.004; lights.fire.shadow.normalBias = .03; lights.fire.shadow.radius = 5;
-    lights.hearth = P('#ff7a2c', 9, 0, .75, .72, 3); P('#ffc282', 24, 0, 5.4, 9.5, 18); lights.sky = P('#7ea6ff', 17, 0, 7.6, 2.0, 11); lantern = P('#ffe9d0', 0, 0, 2, 5, 9);
+    lights.hearth = P('#ff7a2c', 9, 0, .75, .72, 3); lights.far = P('#ffc282', 24, 0, 5.4, 9.5, 18); lights.sky = P('#7ea6ff', 17, 0, 7.6, 2.0, 11); lantern = P('#ffe9d0', 0, 0, 2, 5, 9);
     const top = lights.top = new THREE.SpotLight('#ffc88c', 190, 24, 1.12, .85, 1.7); top.position.set(0, 8.6, 6.2); top.target.position.set(0, 0, 5.2); top.castShadow = true; top.shadow.mapSize.set(2048, 2048); top.shadow.bias = -.0006; top.shadow.normalBias = .035; top.shadow.radius = 5; top.shadow.camera.near = 1; scene.add(top, top.target);
     for (const l of [lights.fire, top]) l.shadow.autoUpdate = false;
     step(.2, 'Laying the stones'); await tick(); await H.materials(renderer, tick);

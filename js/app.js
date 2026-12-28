@@ -6,19 +6,20 @@
     for (const [k, v] of Object.entries(props)) { if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v); }
     e.append(...kids.flat().filter(k => k != null && k !== false)); return e;
   };
-  const PLACES = [['hall', 'The hall'], ['stack', ''], ['reading', 'Reading now'], ['next', 'To be read'], ['fav', 'Favorites'], ['read', 'Finished'], ['want', 'Want to read']];
+  const PLACES = [['hall', 'The hall'], ['stack', ''], ['reading', 'Reading now'], ['arc', 'ARCs'], ['next', 'To be read'], ['fav', 'Favorites'], ['read', 'Finished'], ['want', 'Want to read']];
   const ICON = {
     hall: '<path d="M3 21V9h3v2h3V7h2V4h2v3h2v4h3V9h3v12z"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/>', reading: '<path d="M12 6.500C9 4.500 6 4.500 3 5v14c3-.5 6-.5 9 1.500 3-2 6-2 9-1.500V5c-3-.5-6-.5-9 1.500zM12 6.500v14"/>',
     next: '<path d="M7 3h10v18l-5-4.500L7 21z"/>', fav: '<path d="M12 20S4 14.500 4 8.800A4.300 4.300 0 0 1 12 6.700a4.300 4.300 0 0 1 8 2.100C20 14.500 12 20 12 20z"/>', read: '<circle cx="12" cy="12" r="9"/><path d="m8 12.500 2.800 2.800L16.500 9"/>',
     want: '<path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z"/>', search: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 21 21"/>', import: '<path d="M12 3v11m0 0-4-4m4 4 4-4M4 16v4h16v-4"/>',
     stack: '<path d="M4 16h16v4H4zM6 11h13v5H6zM4.500 6H17v5H4.500z"/>', log: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
     hill: '<path d="M2 19 8.500 8l4 6.500L15 11l7 8z"/><circle cx="17.500" cy="5.500" r="2"/>',
+    arc: '<path d="M12 21H5V3h10l4 4v4"/><path d="M9 8h5M9 12h2"/><circle cx="17" cy="17" r="4.500"/><path d="M17 14.800V17l1.500 1"/>',
     list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', left: '<path d="m15 5-7 7 7 7"/>', right: '<path d="m9 5 7 7-7 7"/>',
     crown: '<path d="M3 8l4.500 4L12 5l4.500 7L21 8l-2 11H5z"/>', cat: '<path d="M5 20c-1.500-3-1.500-9 0-15l4 3.500h6L19 5c1.500 6 1.500 12 0 15z"/><path d="M9 13v1M15 13v1M11 17h2"/>', book: '<path d="M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM4 18a2 2 0 0 1 2-2h13"/>', moon: '<path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/>', rose: '<circle cx="12" cy="9" r="5.500"/><path d="M12 9a2 2 0 1 1 2-2c0 2.500-2 4-4.500 3.500M12 14.500V22M12 19c2 0 4-1 5-3M12 20.500c-2 0-3.500-.8-4.500-2.500"/>', shield: '<path d="M12 3l8 2.500V12c0 5-3.500 7.500-8 9.500C7.500 19.500 4 17 4 12V5.500zM12 3v18M4 11h16"/>',
   };
   const icon = n => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[n] || ICON.crown}</svg>`; return t.content.firstChild; };
   const placeLabel = p => (p === 'outside' ? 'Outside' : Lib.placeName(p));
-  const ABOUT = { stack: 'Up next. Finish one and it goes back on the shelf.', reading: "The books you're in the middle of", next: "The ones you can't wait to start", fav: 'Books you love most', read: 'Everything you have read', want: 'Books that sound good, for someday' };
+  const ABOUT = { arc: 'Advance copies, soonest review first', stack: 'Up next. Finish one and it goes back on the shelf.', reading: "The books you're in the middle of", next: "The ones you can't wait to start", fav: 'Books you love most', read: 'Everything you have read', want: 'Books that sound good, for someday' };
   document.querySelectorAll('[data-i]').forEach(e => e.append(icon(e.dataset.i)));
   $('openSearch').append(icon('search'), h('span', {}, 'Find ', h('span', { className: 'lg' }, 'or add '), h('span', { className: 'wd' }, 'a book'))); $('openImport').append(icon('import'), 'Import'); $('openList').append(icon('list'), h('span', { className: 'wd' }, 'My books'), h('span', { className: 'sm' }, 'Books')); $('openLog').append(icon('log'), h('span', { className: 'lg' }, 'Reading log'), h('span', { className: 'md' }, 'Log')); $('back').append(icon('hall'), 'Back to the hall'); $('prevB').append(icon('left')); $('nextB').append(icon('right'));
   const plural = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? '' : 's'}`;
@@ -53,14 +54,20 @@
   function signs(s) { // the card that says which shelf this is
     const w = $('where'); w.hidden = $('back').hidden = !s; $('hint').hidden = true; if (!s) return;
     const n = store.books.filter(b => Lib.placeOf(b) === s.place).length; w.querySelector('h2').textContent = placeLabel(s.place);
-    w.querySelector('p').textContent = s.place === 'outside' ? Lib.outside.describe() : n ? ABOUT[s.place] : { fav: 'Empty for now. Open a book and press the heart.', stack: 'Press the gold book to pick what you want to read next.', next: "Empty for now. Open a book you can't wait for and choose To be read." }[s.place] || 'Empty for now. Press the gold book to add one.';
+    w.querySelector('p').textContent = s.place === 'outside' ? Lib.outside.describe() : n ? ABOUT[s.place] : { arc: 'Press the gold book to add an advance copy and its review date.', fav: 'Empty for now. Open a book and press the heart.', stack: 'Press the gold book to pick what you want to read next.', next: "Empty for now. Open a book you can't wait for and choose To be read." }[s.place] || 'Empty for now. Press the gold book to add one.';
+    if (s.place === 'arc' && n) { const L = store.books.filter(b => Lib.placeOf(b) === 'arc' && b.due).sort(Lib.byDue)[0]; if (L) w.querySelector('p').textContent = `Next review: ${L.title.split(':')[0]}. ${Lib.dueIn(L).text}.`; }
     $('nameIt').hidden = s.place !== 'stack';
     const t = w.querySelector('.turn'); t.hidden = s.of < 2; const pick = t.querySelector('select'), key = s.ranges.join(); if (pick.dataset.k !== key) { pick.dataset.k = key; pick.replaceChildren(...s.ranges.map((x, i) => h('option', { value: i }, `${i + 1}. ${x}`))); } pick.value = s.at - 1; $('prevB').disabled = s.at < 2; $('nextB').disabled = s.at >= s.of;
     if (n && !hinted) { $('hint').textContent = 'Tap a book to rate or review it. Drag to look around.'; $('hint').hidden = false; }
   }
   $('prevB').onclick = () => room.turn(-1); $('nextB').onclick = () => room.turn(1); $('pickB').onchange = e => room.jump(+e.target.value); $('back').onclick = () => room.go('hall');
   room.on('pan', signs); $('stepOut').append(icon('hill'), 'Step outside'); $('stepOut').onclick = () => room.go('outside');
-  room.on('move', () => { drawPlaces(); welcome(); $('stepOut').hidden = room.where() !== 'hall'; });
+  function remind() { // reviews that are close
+    const L = store.books.filter(b => { const d = Lib.dueIn(b); return d && d.days <= 10; }).sort(Lib.byDue), n = $('dueNote'); n.hidden = !L.length || (room.ok && room.where() !== 'hall'); if (!L.length) return; const late = L.filter(b => Lib.dueIn(b).days < 0).length;
+    n.dataset.l = Lib.dueIn(L[0]).level; n.replaceChildren(icon('arc'), h('span', {}, h('b', {}, L.length === 1 ? L[0].title.split(':')[0] : late ? `${late} ARC review${late > 1 ? 's' : ''} late` : `${L.length} ARC reviews due soon`), h('small', {}, L.length === 1 ? `Review ${Lib.dueIn(L[0]).text.toLowerCase()}` : `Next: ${(L.find(b => Lib.dueIn(b).days >= 0) || L[0]).title.split(':')[0]}`)));
+  }
+  $('dueNote').onclick = () => openList('arc');
+  room.on('move', () => { drawPlaces(); welcome(); remind(); $('stepOut').hidden = room.where() !== 'hall'; });
   room.on('hover', (b, x, y) => { const t = $('tip'); if (!b) { t.hidden = true; return; } t.replaceChildren(h('b', {}, b.title), b.author); t.hidden = false; const w = t.offsetWidth; t.style.left = Math.max(8, Math.min(innerWidth - w - 8, x + 16)) + 'px'; t.style.top = Math.max(8, y - t.offsetHeight - 12) + 'px'; });
   room.on('pick', b => takeDown(b.id));
   room.on('add', p => openSearch('', p));
@@ -113,11 +120,14 @@
       b.status = s; if (s === 'read') b.stack = ''; if (s === 'read' && !b.finished) b.finished = Lib.today(); if (s === 'reading' && !b.started) b.started = Lib.today(); save(); drawBook(); d.querySelector('.seg input:checked').focus();
     } }), icon(s), Lib.SHELVES[s])));
     const pile = b.status !== 'read' && h('button', { className: 'soon', type: 'button', 'aria-pressed': String(!!b.stack), onclick: () => { b.stack = b.stack ? '' : 'soon'; save(); drawBook(); d.querySelector('.soon').focus(); } }, icon('stack'), b.stack ? `In your ${store.stackName} stack. Press to take it off` : `Add to my ${store.stackName} stack`);
+    const d1 = Lib.dueIn(b), arc = b.arc ? h('div', { className: 'arc', 'data-l': d1 ? d1.level : 'done' }, h('div', { className: 'arch' }, icon('arc'), h('b', {}, b.arcDone ? 'ARC, review turned in' : d1.text), h('button', { className: 'link', type: 'button', onclick: () => { Object.assign(b, { arc: false, arcDone: false, due: '' }); save(); drawBook(); } }, 'Not an ARC')),
+      h('div', { className: 'arcr' }, field('Review due by', h('input', { type: 'date', value: b.due, onchange: e => { b.due = e.target.value; save(); drawBook(); } })), h('button', { className: b.arcDone ? 'plain' : 'main', type: 'button', onclick: () => { b.arcDone = !b.arcDone; save(); drawBook(); } }, b.arcDone ? 'Not turned in yet' : 'I turned in my review')))
+      : h('button', { className: 'soon quiet', type: 'button', onclick: () => { b.arc = true; b.arcDone = false; save(); drawBook(); d.querySelector('.arc input').focus(); } }, icon('arc'), 'This is an ARC');
     const review = h('textarea', { rows: 4, value: b.review, placeholder: b.status === 'read' ? 'What did you think of it?' : 'Write a review, or a note about why you want to read it', oninput: e => { b.review = e.target.value; save(); } });
     const bits = [];
     if (b.status === 'reading') bits.push(h('div', { className: 'two' }, field(b.pages ? `Page you're on, of ${b.pages}` : "Page you're on", h('input', { type: 'number', min: 0, max: b.pages || 9999, inputMode: 'numeric', value: b.page || '', oninput: e => { b.page = Math.max(0, Math.min(b.pages || 9999, +e.target.value || 0)); save(); } })), dateIn('started', 'Started')));
     if (b.status === 'read') bits.push(h('div', { className: 'two' }, dateIn('started', 'Started'), dateIn('finished', 'Finished')), h('div', {}, b.past.length > 0 && h('span', {}, `Read ${b.past.length + 1} times. `), h('button', { className: 'link', type: 'button', onclick: () => { if (b.finished) b.past.push(b.finished); Object.assign(b, { finished: '', started: Lib.today(), page: 0, status: 'reading' }); save(); drawBook(); } }, 'Read it again')));
-    const right = h('div', { className: 'rp' }, h('div', { className: 'bar' }, heart, h('button', { className: 'done', onclick: () => d.close() }, 'Save and put back')), stars(b), field('Your review', review), pile, seg, bits);
+    const right = h('div', { className: 'rp' }, h('div', { className: 'bar' }, heart, h('button', { className: 'done', onclick: () => d.close() }, 'Save and put back')), stars(b), field('Your review', review), b.arc && arc, h('div', { className: 'pair' }, pile, !b.arc && arc), seg, bits);
     d.replaceChildren(h('div', { className: 'pages' }, left, right));
     if (!b.cover && b.coverTry < 3) Lib.fetchCover(b).then(ok => { if (ok && current === b) d.querySelector('.lp .c')?.replaceWith(cover(b, 'L', `Cover of ${b.title}`)); if (ok) room.refresh(); }).catch(() => {});
   }
@@ -146,22 +156,24 @@
   function hunt() { const n = Lib.coversLeft(), c = $('hunt'); c.hidden = !n; c.textContent = `Finding covers, ${n.toLocaleString()} to go`; }
 
   /* ---------- search ---------- */
-  $('putOn').append(...['want', 'next', 'reading', 'read'].map(s => h('option', { value: s }, Lib.SHELVES[s])), h('option', { value: 'fav' }, 'Favorites'), h('option', { value: 'stack' }, store.stackName));
+  $('putOn').append(...['want', 'next', 'reading', 'read'].map(s => h('option', { value: s }, Lib.SHELVES[s])), h('option', { value: 'fav' }, 'Favorites'), h('option', { value: 'arc' }, 'ARC shelf'), h('option', { value: 'stack' }, store.stackName));
+  const isArc = () => $('putOn').value === 'arc'; $('putOn').addEventListener('change', () => { $('dueBox').hidden = !isArc(); });
   $('putOn').addEventListener('change', () => { if (!$('q').value.trim()) ideas(); else mine($('q').value.trim(), true); });
   const month = () => ($('putOn').value === 'stack' ? 'soon' : '');
   // Stacking a book she already has
   function ownButton(b) {
+    if (isArc() && !(b.arc && !b.arcDone)) { const go = h('button', { className: 'main', onclick: () => { Object.assign(b, { arc: true, arcDone: false, due: $('dueAt').value }); store.save(); const o = h('button', { className: 'plain', onclick: () => takeDown(b.id) }, 'Open'); go.replaceWith(o); o.focus(); toast('Added to the ARC shelf'); } }, 'Add to ARCs'); return go; }
     const m = month(); if (!m || b.status === 'read' || b.stack === m) return h('button', { className: 'plain', onclick: () => takeDown(b.id) }, 'Open');
     const btn = h('button', { className: 'main', onclick: () => { b.stack = m; store.save(); const o = h('button', { className: 'plain', onclick: () => { b.stack = ''; store.save(); o.replaceWith(ownButton(b)); } }, 'Take off'); btn.replaceWith(o); o.focus(); toast(`Added to ${store.stackName}`); } }, 'Add to stack'); return btn;
   }
   function ideas() {
-    const m = month(), own = m ? store.books.filter(b => b.status !== 'read' && b.stack !== m).sort((a, b) => (b.status === 'next') - (a.status === 'next') || Lib.byAuthor(a, b)) : [];
+    const m = month() || isArc(), own = m ? store.books.filter(b => b.status !== 'read' && (isArc() ? !b.arc : b.stack !== m)).sort((a, b) => (b.status === 'next') - (a.status === 'next') || Lib.byAuthor(a, b)) : [];
     $('results').replaceChildren(...(own.length ? [h('h3', {}, 'Pick from your shelves'), ...own.slice(0, 60).map(b => line(b, ownButton(b))), ...(own.length > 60 ? [h('p', {}, `${own.length - 60} more. Type a title to find them.`)] : [])] : [h('p', {}, 'Type a title or an author. You can also find books already on your shelves.')]));
   }
   let ctl = null;
-  function openSearch(q = '', place) { if (place && place !== 'hall' && place !== 'outside') $('putOn').value = place; $('q').value = q; ideas(); openD('search'); $('search').scrollTop = 0; $('q').focus(); if (q) mine(q); }
+  function openSearch(q = '', place) { if (place && place !== 'hall' && place !== 'outside') $('putOn').value = place; $('dueBox').hidden = !isArc(); $('q').value = q; ideas(); openD('search'); $('search').scrollTop = 0; $('q').focus(); if (q) mine(q); }
   const line = (b, act) => h('div', { className: 'hit' }, cover(b, 'M'), h('div', {}, h('b', {}, b.title), h('span', {}, [b.author, b.year || ''].filter(Boolean).join(', '))), act);
-  function putBook(b) { const p = $('putOn').value, stack = month(), fav = p === 'fav', status = fav ? 'read' : stack ? 'want' : p; return store.add({ ...b, fav, status, stack, coverTry: 0, started: status === 'reading' ? Lib.today() : '' }); }
+  function putBook(b) { const p = $('putOn').value, stack = month(), arc = isArc(), fav = p === 'fav', status = fav ? 'read' : stack || arc ? 'want' : p; return store.add({ ...b, fav, status, stack, arc, due: arc ? $('dueAt').value : '', coverTry: 0, started: status === 'reading' ? Lib.today() : '' }); }
   function addButton(b) {
     const have = store.find(b);
     if (have) return h('button', { className: 'plain', onclick: () => takeDown(have.id) }, 'Open');
@@ -190,8 +202,8 @@
   function drawList() {
     const q = $('lq').value.trim(), s = shelf, by = $('lSort').value, B = store.books;
     const desc = k => (a, b) => (a[k] < b[k] ? 1 : a[k] > b[k] ? -1 : Lib.byAuthor(a, b));
-    const l = B.filter(b => (!s || Lib.placeOf(b) === s || (s === 'fav' ? b.fav : b.status === s)) && (!q || Lib.matches(b, q))).sort({ author: Lib.byAuthor, title: (a, b) => a.title.localeCompare(b.title), rating: desc('rating'), finished: desc('finished'), added: desc('added') }[by]);
-    $('rows').replaceChildren(...(l.length ? l.slice(0, shown).map(b => h('button', { className: 'rowb', onclick: () => takeDown(b.id) }, cover(b, 'M'), h('div', {}, h('b', {}, b.title), h('span', {}, b.author)), h('span', { className: 'sh' }, b.stack ? store.stackName : b.fav ? 'Favorites' : Lib.SHELVES[b.status]), h('em', {}, b.rating ? '★'.repeat(Math.floor(b.rating)) + (b.rating % 1 ? '½' : '') : ''))) : [h('p', {}, B.length ? 'No books match. Try another shelf or fewer words.' : 'No books yet. Search for one, or bring in your Goodreads list.')]), ...(l.length > shown ? [h('p', {}, h('button', { className: 'plain', onclick: () => { shown += 200; drawList(); } }, `Show more (${l.length - shown} left)`))] : []));
+    const l = B.filter(b => (!s || Lib.placeOf(b) === s || (s === 'fav' ? b.fav : s === 'arc' ? b.arc : b.status === s)) && (!q || Lib.matches(b, q))).sort({ author: Lib.byAuthor, title: (a, b) => a.title.localeCompare(b.title), rating: desc('rating'), finished: desc('finished'), added: desc('added') }[by]); if (s === 'arc') l.sort((a, b) => a.arcDone - b.arcDone || Lib.byDue(a, b));
+    $('rows').replaceChildren(...(l.length ? l.slice(0, shown).map(b => h('button', { className: 'rowb', onclick: () => takeDown(b.id) }, cover(b, 'M'), h('div', {}, h('b', {}, b.title), h('span', {}, b.author)), h('span', { className: 'sh' + (Lib.dueIn(b)?.level ? ' l' + Lib.dueIn(b).level : '') }, b.arc && (s === 'arc' || !b.stack) ? (b.arcDone ? 'Review turned in' : b.due ? `${Lib.dueIn(b).text}, ${Lib.monthName(b.due).slice(0, 3)} ${+b.due.slice(8)}` : 'ARC, no date yet') : b.stack ? store.stackName : b.fav ? 'Favorites' : Lib.SHELVES[b.status]), h('em', {}, b.rating ? '★'.repeat(Math.floor(b.rating)) + (b.rating % 1 ? '½' : '') : ''))) : [h('p', {}, B.length ? 'No books match. Try another shelf or fewer words.' : 'No books yet. Search for one, or bring in your Goodreads list.')]), ...(l.length > shown ? [h('p', {}, h('button', { className: 'plain', onclick: () => { shown += 200; drawList(); } }, `Show more (${l.length - shown} left)`))] : []));
   }
   function openList(s = '') { shelf = s === 'hall' ? '' : s; shown = 100; chips(); drawList(); openD('list'); }
   ['lq', 'lSort'].forEach(i => $(i).addEventListener('input', () => { shown = 100; drawList(); }));
@@ -220,9 +232,9 @@
   function openImport(p) { $('tGood').setAttribute('aria-pressed', String(!p)); $('tPaste').setAttribute('aria-pressed', String(!!p)); $('pGood').hidden = !!p; $('pPaste').hidden = !p; $('gOut').replaceChildren(); if (!$('import').open) openD('import'); }
   $('tGood').onclick = () => openImport(false); $('tPaste').onclick = () => openImport(true);
   function confirmBooks(books, odd) { // says exactly what will happen, then one big button
-    const c = s => books.filter(b => b.status === s && !b.fav).length, fresh = books.filter(b => !store.find(b)).length, favs = books.filter(b => b.fav).length;
+    const c = s => books.filter(b => b.status === s && !b.fav && !b.arc).length, fresh = books.filter(b => !store.find(b)).length, favs = books.filter(b => b.fav).length;
     const li = (i, n, t) => n > 0 && h('li', {}, icon(i), h('b', {}, n.toLocaleString()), t), out = $('gOut');
-    out.replaceChildren(h('div', { className: 'got' }, h('h3', {}, `Found ${plural(books.length, 'book')}`), h('ul', {}, li('read', c('read'), 'Finished'), li('fav', favs, 'Favorites'), li('reading', c('reading'), 'Reading now'), li('next', c('next'), 'To be read'), li('want', c('want'), 'Want to read'),
+    out.replaceChildren(h('div', { className: 'got' }, h('h3', {}, `Found ${plural(books.length, 'book')}`), h('ul', {}, li('read', c('read'), 'Finished'), li('fav', favs, 'Favorites'), li('reading', c('reading'), 'Reading now'), li('arc', books.filter(b => b.arc).length, 'ARCs. Open each one to add its review date'), li('next', c('next'), 'To be read'), li('want', c('want'), 'Want to read'),
       fresh < books.length && h('li', { className: 's' }, `${(books.length - fresh).toLocaleString()} already here. Your ratings and reviews for those stay as they are.`), odd > 0 && h('li', { className: 's' }, `${odd} came from a Goodreads shelf you made, so check where they landed.`)),
     h('button', { className: 'main', onclick: () => { const r = store.merge(books); $('import').close(); out.replaceChildren(); $('paste').value = ''; if (room.ok) room.go('hall'); toast(r.added ? `${plural(r.added, 'book')} put on your shelves. Their covers will fill in over the next few minutes.` : 'Nothing new. Your shelves are up to date.'); Lib.fillCovers(hunt); hunt(); } }, fresh ? `Put ${plural(fresh, 'book')} on my shelves` : 'Update my books')));
     out.querySelector('.main').focus({ preventScroll: true }); out.scrollIntoView({ block: 'nearest' });
@@ -311,8 +323,8 @@
 
   const flip = (id, v) => { $(id).setAttribute('aria-pressed', String(v)); $(id).querySelector('em').textContent = v ? 'On' : 'Off'; };
   try { if (localStorage.getItem('castle-fast')) { room.fast = true; flip('mFast', true); } } catch (e) { /* private window */ }
-  try { if (localStorage.getItem('castle-spines')) { room.spines = true; flip('mSpines', true); } } catch (e) { /* private window */ }
-  $('mSpines').onclick = () => { const v = !room.spines; if (room.ok) room.setSpines(v); else room.spines = v; flip('mSpines', v); try { v ? localStorage.setItem('castle-spines', '1') : localStorage.removeItem('castle-spines'); } catch (e) { /* private window */ } };
+  try { if (localStorage.getItem('castle-covers')) { room.spines = false; flip('mCovers', true); } } catch (e) { /* private window */ }
+  $('mCovers').onclick = () => { const v = room.spines; if (room.ok) room.setSpines(!v); else room.spines = !v; flip('mCovers', v); try { v ? localStorage.setItem('castle-covers', '1') : localStorage.removeItem('castle-covers'); } catch (e) { /* private window */ } };
   $('mFast').onclick = () => { const v = $('mFast').getAttribute('aria-pressed') !== 'true'; if (room.ok) room.setFast(v); flip('mFast', v); try { v ? localStorage.setItem('castle-fast', '1') : localStorage.removeItem('castle-fast'); } catch (e) { /* private window */ } };
   // A crackling fire, made from noise
   let audio = null;
@@ -332,7 +344,7 @@
   addEventListener('keydown', e => { if (e.key === '/' && !anyOpen()) { e.preventDefault(); openSearch(); } if (e.key === 'Escape' && !anyOpen() && room.ok) room.go('hall'); });
 
   /* ---------- begin ---------- */
-  store.onChange(ok => { room.layout(store.books); drawPlaces(); welcome(); if (!ok) toast("This browser isn't saving. Turn off private browsing, or save a backup."); });
+  store.onChange(ok => { room.layout(store.books); drawPlaces(); remind(); welcome(); if (!ok) toast("This browser isn't saving. Turn off private browsing, or save a backup."); });
   const spines = [['#7d1f2b', 92], ['#1f4a5c', 104], ['#b98a2e', 84], ['#2f5a3a', 98], ['#4b2a5e', 106], ['#a8492a', 88], ['#22335f', 100], ['#8c3b46', 82], ['#176661', 95], ['#6d2a4f', 103]].map(([c, t]) => { const u = document.createElement('u'); u.style.cssText = `background-color:${c};height:${t}px`; return u; });
   document.querySelector('.stack').append(...spines);
   let shelved = 0, due = 0; const drip = setInterval(() => { if (shelved < due) spines[shelved++].classList.add('in'); }, 70);
@@ -343,7 +355,7 @@
     try { await Promise.all(['600 40px "Grenze Gotisch"', '700 40px Alegreya', '500 40px "Alegreya Sans"', '700 40px "Alegreya Sans"'].map(f => document.fonts.load(f))); } catch (e) { /* falls back to Georgia */ }
     let ok = false; try { ok = await room.start($('room'), step); } catch (e) { console.error(e); } if (!ok) room.ok = false;
     step(1, 'Come in'); await pause(Math.max(500, 1500 - (performance.now() - t0))); while (shelved < spines.length) await pause(60); await pause(350); clearInterval(drip);
-    drawPlaces(); welcome(); $('stepOut').hidden = !room.ok; if (room.ok) room.run();
+    drawPlaces(); welcome(); remind(); $('stepOut').hidden = !room.ok; if (room.ok) room.run();
     $('loader').classList.add('open'); await pause(matchMedia('(prefers-reduced-motion: reduce)').matches ? 50 : 1050); $('loader').classList.add('gone'); setTimeout(() => { $('loader').hidden = true; }, 500);
     if (!room.ok) { $('room').hidden = true; if (store.books.length) openList(); toast("This device can't draw the 3D room, so your books are shown as a list."); }
     navigator.storage?.persist?.().catch(() => {});

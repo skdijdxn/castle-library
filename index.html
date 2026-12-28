@@ -39,6 +39,7 @@
 </section>
 <button id="back" hidden></button>
 <button id="stepOut" hidden></button>
+<button id="dueNote" hidden></button>
 <button id="ver" data-s="checking"><small></small><span></span></button>
 <p id="hint" hidden></p>
 <p id="hunt" hidden role="status"></p>
@@ -63,6 +64,7 @@
   <div class="bar"><h2 id="sH">Find or add a book</h2><button class="close" aria-label="Close">Close</button></div>
   <form id="sForm" class="srow"><input id="q" type="search" placeholder="Title or author" aria-label="Title or author" autocomplete="off" enterkeyhint="search"><button class="main">Search</button></form>
   <label class="put">Put new books on <select id="putOn"></select></label>
+  <label class="put" id="dueBox" hidden>Review due by <input type="date" id="dueAt"></label>
   <div id="results"></div>
 </dialog>
 
@@ -134,7 +136,7 @@
   <div class="opts">
     <button id="mSound" aria-pressed="false"><b>Fireplace sound</b><em>Off</em></button>
     <label class="opt"><b>Sky outside</b><select id="mSky"><option value="clock">Match my clock</option><option value="day">Day</option><option value="dusk">Golden hour</option><option value="night">Night</option></select></label>
-    <button id="mSpines" aria-pressed="false"><b>Show spines instead of covers</b><span>Fits more books on each shelf</span><em>Off</em></button>
+    <button id="mCovers" aria-pressed="false"><b>Show covers on the shelves</b><span>Books face out instead of showing their spines</span><em>Off</em></button>
     <button id="mFast" aria-pressed="false"><b>Simpler picture</b><span>Turn on if the room feels slow</span><em>Off</em></button>
     <button id="mSave"><b>Save a backup</b><span>Downloads one file with all your books and reviews</span></button>
     <button id="mLoad"><b>Load a backup</b><span>Moves your library to another phone or computer</span></button>

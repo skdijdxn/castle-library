@@ -36,6 +36,7 @@ window.Lib = window.Lib || {};
       review: str(b.review),
       started: str(b.started), finished: str(b.finished),
       page: num(b.page), added: str(b.added) || Lib.today(),
+      arc: !!b.arc, arcDone: !!b.arc && !!b.arcDone, due: /^\d{4}-\d\d-\d\d$/.test(str(b.due)) ? b.due : '', // advance copies and when the review is due
       stack: b.stack && b.status !== 'read' ? 'soon' : '',
       past: Array.isArray(b.past) ? b.past.map(str).filter(d => /^\d{4}-\d\d-\d\d$/.test(d)) : [], // earlier finish dates, for rereads
       grId: str(b.grId).replace(/\D/g, ''), tags: Array.isArray(b.tags) ? b.tags.map(str) : [],
@@ -101,6 +102,7 @@ window.Lib = window.Lib || {};
           for (const k of ['series', 'year', 'pages', 'isbn', 'cover', 'rating', 'review', 'started', 'finished', 'grId'])
             if (!old[k] && n[k]) { old[k] = n[k]; if (k === 'isbn') old.coverTry = 0; }
           if (!old.tags.length) old.tags = n.tags;
+          if (n.arc && !old.arc) Object.assign(old, { arc: true, arcDone: n.arcDone, due: n.due });
           if (!old.past.length) old.past = n.past;
           if (!old.stack && old.status !== 'read') old.stack = n.stack;
           updated++;
@@ -129,8 +131,15 @@ window.Lib = window.Lib || {};
   Lib.readList = text => text.split(/\r?\n/).map(l => l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean).map(l => { const m = /^(.+)\s+by\s+(.+)$/i.exec(l) || /^(.+?)\s+[-–—]\s+(.+)$/.exec(l) || /^(.+?)\t+(.+)$/.exec(l); return m ? { title: m[1].trim(), author: m[2].trim() } : { title: l, author: '' }; });
 
   // Where a book physically stands in the room.
-  Lib.placeOf = b => (b.stack ? 'stack' : b.fav ? 'fav' : b.status);
-  Lib.placeName = p => (p === 'stack' ? store.stackName : p === 'fav' ? 'Favorites' : Lib.SHELVES[p]);
+  Lib.placeOf = b => (b.stack ? 'stack' : b.arc && !b.arcDone ? 'arc' : b.fav ? 'fav' : b.status);
+  Lib.placeName = p => (p === 'arc' ? 'ARC shelf' : p === 'stack' ? store.stackName : p === 'fav' ? 'Favorites' : Lib.SHELVES[p]);
+  // How long until an ARC review is due. level: 2 late or within 3 days, 1 within 10 days, 0 later
+  Lib.dueIn = b => {
+    if (!b.arc || b.arcDone) return null; if (!b.due) return { days: Infinity, level: 0, text: 'No due date yet' };
+    const at = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); }, days = Math.round((at(b.due) - at(Lib.today())) / 864e5), n = Math.abs(days), w = `${n} day${n === 1 ? '' : 's'}`;
+    return { days, level: days <= 3 ? 2 : days <= 10 ? 1 : 0, text: days < 0 ? `${w} late` : days === 0 ? 'Due today' : days === 1 ? 'Due tomorrow' : `Due in ${w}` };
+  };
+  Lib.byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || Lib.byAuthor(a, b);
   Lib.byAuthor = (a, b) => Lib.surname(a.author).localeCompare(Lib.surname(b.author)) || a.author.localeCompare(b.author) || a.title.localeCompare(b.title);
   Lib.matches = (b, q) => { const hay = flat(`${b.title} ${b.author} ${b.series}`); return flat(q).split(/\s+/).every(w => hay.includes(w)); };
 })();

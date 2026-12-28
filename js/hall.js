@@ -213,8 +213,8 @@
       wood.box(BAYW + .14, .1, .56, 0, 5.4, .28, M).box(BAYW + .22, .06, .63, 0, 5.48, .315, M).box(BAYW + .3, .05, .69, 0, 5.535, .345, M);
       [-1, 1].forEach(s => { const x = s * BAYW / 2; wood.add(cyl(.052, .052, 4.5, 14), on(M, at(x, 2.95, .5))).box(.15, .14, .12, x, .67, .5, M).box(.15, .14, .12, x, 5.27, .5, M); [.76, 2.9, 5.18].forEach(y => brass.add(lathe([[.05, 0], [.066, .012], [.066, .03], [.05, .042]], 14), on(M, at(x, y, .5)))); wood.add(lathe([[0, 0], [.06, 0], [.03, .03], [.065, .09], [.05, .14], [.015, .19], [0, .22]], 14), on(M, at(x, 5.56, .4))); });
     };
-    const addBay = (kind, i, place) => { const f = H.frame(kind, i); bookcase(f.M); out.bays.push({ ...f, kind, i, place }); };
-    for (let i = 0; i < nb; i++) { addBay('L', i, 'read'); addBay('R', i, 'want'); } addBay('F', 0, 'fav'); addBay('N', 0, 'next');
+    const addBay = (kind, i, place, n = i) => { const f = H.frame(kind, i); bookcase(f.M); out.bays.push({ ...f, kind: place === 'arc' ? 'A' : kind, i: n, place }); };
+    for (let i = 0; i < nb; i++) { addBay('L', i, 'read'); if (i) addBay('R', i, 'want', i - 1); else addBay('R', 0, 'arc'); } addBay('F', 0, 'fav'); addBay('N', 0, 'next');
 
     // fireplace
     [-1, 1].forEach(s => { trim.box(.52, .2, 1.0, s * 1.2, .1, .5).box(.42, 1.25, .86, s * 1.22, .72, .43); [.62, .9].forEach((z, i) => trim.add(cyl(.075, .075, 1.0, 14), at(s * (1.06 + i * .24), .74, .9))); trim.box(.56, .16, 1.04, s * 1.2, 1.3, .52); });
@@ -289,8 +289,8 @@
     const hit = (g, m, place, bay) => { const h = new THREE.Mesh(g, mats.black); h.visible = false; h.applyMatrix4(m); h.userData = { place, bay }; hall.add(h); h.updateMatrixWorld(); out.hits.push(h); };
     out.bays.forEach(b => hit(new THREE.BoxGeometry(BAYW, 5.6, .52), on(b.M, at(0, 2.8, .26)), b.place, b.i)); hit(new THREE.BoxGeometry(2.6, 1.6, 1), at(tx, .8, tz), 'reading'); hit(new THREE.BoxGeometry(2.0, 1.1, .7), at(bx, .55, bz), 'stack');
     hit(new THREE.BoxGeometry(3.7, 5, .3), at(0, 7.3, 0), 'outside');
-    const S = (kind, place) => { const f = H.frame(kind, 0); return { place, o: f.o, r: f.r, n: f.n, face: H.FACE, y0: 1, y1: 4.7, bays: 1, dir: kind === 'L' ? -1 : 1 }; };
-    out.stations = { fav: S('F', 'fav'), next: S('N', 'next'), read: S('L', 'read'), want: S('R', 'want'), reading: { place: 'reading', o: new THREE.Vector3(tx, 0, tz), r: new THREE.Vector3(1, 0, 0), n: new THREE.Vector3(0, 0, 1), face: .3, y0: .95, y1: 1.5, bays: 1, dir: 1, table: { x: tx, y: .842, z: tz, look: 1.1, lift: .35, w: [2.7, 1.7] } },
+    const S = (kind, place, i = 0) => { const f = H.frame(kind, i); return { place, o: f.o, r: f.r, n: f.n, face: H.FACE, y0: 1, y1: 4.7, bays: 1, dir: kind === 'L' ? -1 : 1 }; };
+    out.stations = { fav: S('F', 'fav'), next: S('N', 'next'), read: S('L', 'read'), want: S('R', 'want', 1), arc: S('R', 'arc'), reading: { place: 'reading', o: new THREE.Vector3(tx, 0, tz), r: new THREE.Vector3(1, 0, 0), n: new THREE.Vector3(0, 0, 1), face: .3, y0: .95, y1: 1.5, bays: 1, dir: 1, table: { x: tx, y: .842, z: tz, look: 1.1, lift: .35, w: [2.7, 1.7] } },
       stack: { place: 'stack', o: new THREE.Vector3(bx, 0, bz), r: new THREE.Vector3(1, 0, 0), n: new THREE.Vector3(0, 0, 1), face: .3, y0: .5, y1: 1.5, bays: 1, dir: 1, table: { x: bx, y: bt, z: bz, look: .78, lift: .3, w: [2.6, 2.0] } } };
     return out;
   };

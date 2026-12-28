@@ -45,6 +45,7 @@
         rating: g('My Rating'), review: plain(g('My Review')),
         finished: date(g('Date Read')), added: date(g('Date Added')), status,
         fav: tags.some(t => /^(all-time-)?fav(e|es|s|orites?|ourites?)?$/i.test(t)),
+        arc: status !== 'read' && tags.some(t => /^(e-?)?(arcs?|galleys?|netgalley|edelweiss|advanced?-(reader|review|reading)s?-cop(y|ies))$/i.test(t)),
         tags: tags.filter(t => !['read', 'to-read', 'currently-reading'].includes(t)), grId: g('Book Id'),
       };
     }).filter(b => b.title);

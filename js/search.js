@@ -40,8 +40,8 @@
 
   // A picture the 3D room is allowed to draw. If the cover site is having trouble, a free image relay is tried.
   const image = url => new Promise((ok, no) => { const i = new Image(), t = setTimeout(() => { i.src = ''; no(new Error('slow')); }, 20000); i.crossOrigin = 'anonymous'; i.referrerPolicy = 'no-referrer'; i.onload = () => { clearTimeout(t); i.naturalWidth > 20 ? ok(i) : no(new Error('blank')); }; i.onerror = () => { clearTimeout(t); no(new Error('failed')); }; i.src = url; });
-  Lib.loadCover = async b => {
-    const u = Lib.coverURL(b); if (!u) throw new Error('none'); if (u.startsWith('data:')) return image(u);
+  Lib.loadCover = async (b, size) => {
+    const u = Lib.coverURL(b, size); if (!u) throw new Error('none'); if (u.startsWith('data:')) return image(u);
     if (/^\d+$/.test(b.cover)) try { return await image(u); } catch (e) { if (e.message === 'blank') throw e; }
     return image('https://wsrv.nl/?w=180&output=jpg&url=' + encodeURIComponent(u.replace(/^https?:\/\//, '')));
   };

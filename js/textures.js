@@ -61,7 +61,7 @@
     if (style === 3) { line(h * .1); line(h * .88); const c = w / 2; ctx.save(); ctx.translate(c, h * .065); ctx.rotate(Math.PI / 4); const s = Math.min(w * .2, 12); ctx.fillRect(-s / 2, -s / 2, s, s); ctx.restore(); }
 
     // lettering runs top to bottom
-    const top = h * (style === 1 ? .1 : .12), bot = h * (b.rating ? .825 : .86), len = bot - top;
+    const top = h * (b.arc && !b.arcDone ? .2 : style === 1 ? .1 : .12), bot = h * (b.rating ? .825 : .86), len = bot - top;
     ctx.save(); ctx.translate(w / 2, top); ctx.rotate(Math.PI / 2);
     ctx.textBaseline = 'middle'; ctx.fillStyle = foil;
     const title = b.title.split(':')[0], who = Lib.surname(b.author);
@@ -77,7 +77,7 @@
       const n = Math.ceil(b.rating), s = Math.min(w / 12, h * .011); ctx.fillStyle = foil;
       for (let i = 0; i < n; i++) star(ctx, w / 2 + (i - (n - 1) / 2) * s * 2.05, h * .858, s);
     }
-    roundShade(ctx, w, h);
+    roundShade(ctx, w, h); if (b.arc && !b.arcDone) T.tag(ctx, w * .06, h * .035, w * .88, Math.min(h * .14, w * 1.15), b);
     ctx.fillStyle = '#e8d9b4'; ctx.fillRect(0, 0, w, h * .02);
     ctx.restore();
   };
@@ -107,12 +107,20 @@
     return { canvas: c, n: N };
   };
 
+  // The paper tag on an ARC: when its review is due
+  const TAG = [['#fbf1d6', '#1d3a2c', '#0c5a41'], ['#ffd98a', '#4a2a00', '#c07a10'], ['#ffc9bd', '#5c0f0a', '#c2281c']];
+  T.tag = (g, x, y, w, h, b) => {
+    const d = Lib.dueIn(b); if (!d) return; const [bg, ink, edge] = TAG[d.level], m = b.due && ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+b.due.slice(5, 7) - 1];
+    g.save(); g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(x + 1, y + 3, w, h); g.fillStyle = bg; g.fillRect(x, y, w, h); g.fillStyle = edge; g.fillRect(x, y, w, h * .13); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (m) { g.font = `700 ${h * .3}px "Alegreya Sans"`; g.fillText(m, x + w / 2, y + h * .34, w * .9); g.font = `700 ${h * .46}px "Alegreya Sans"`; g.fillText(+b.due.slice(8), x + w / 2, y + h * .71, w * .86); } else { g.font = `700 ${h * .36}px "Alegreya Sans"`; g.fillText('ARC', x + w / 2, y + h * .58, w * .88); } g.restore();
+  };
+
   // One face-out book in the atlas: a strip of page colour, then the front
   T.front = (ctx, X, Y, W, H, b, img) => {
     ctx.fillStyle = '#eadcb9'; ctx.fillRect(X, Y, W, 6); const h = H - 6;
-    if (!img) { ctx.drawImage(T.cover(b, W), X, Y + 6, W, h); return; }
+    if (!img) { ctx.drawImage(T.cover(b, W), X, Y + 6, W, h); if (b.arc && !b.arcDone) T.tag(ctx, X + W * .7, Y + 12, W * .26, W * .3, b); return; }
     const k = Math.max(W / img.naturalWidth, h / img.naturalHeight), w = W / k, t = h / k; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, (img.naturalWidth - w) / 2, (img.naturalHeight - t) / 2, w, t, X, Y + 6, W, h);
-    const s = ctx.createLinearGradient(X, 0, X + W * .09, 0); s.addColorStop(0, 'rgba(0,0,0,.3)'); s.addColorStop(.45, 'rgba(255,255,255,.14)'); s.addColorStop(.75, 'rgba(0,0,0,.18)'); s.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = s; ctx.fillRect(X, Y + 6, W * .09, h);
+    const s = ctx.createLinearGradient(X, 0, X + W * .09, 0); s.addColorStop(0, 'rgba(0,0,0,.3)'); s.addColorStop(.45, 'rgba(255,255,255,.14)'); s.addColorStop(.75, 'rgba(0,0,0,.18)'); s.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = s; ctx.fillRect(X, Y + 6, W * .09, h); if (b.arc && !b.arcDone) T.tag(ctx, X + W * .7, Y + 12, W * .26, W * .3, b);
   };
 
   // A cloth cover, for books with no picture and for the book in her hand
