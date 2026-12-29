@@ -127,6 +127,13 @@ a.main{display:inline-flex;align-items:center;min-height:46px;text-decoration:no
 #gOut{margin-top:12px}#gOut:empty{margin:0}#gOut p{margin:0 0 10px}
 .opts{display:grid;gap:8px;margin-bottom:16px}.opts button{position:relative;text-align:left;padding:10px 70px 10px 16px;background:var(--page2);border-radius:6px}.opts button:hover{background:#dbc48f}.opts b,.opts span{display:block}.opts em{position:absolute;right:16px;top:calc(50% - 13px);font-style:normal;font-weight:700;color:var(--wine)}.opts span{color:var(--soft);font-size:16px}
 
+/* account */
+#acct{margin-top:20px;padding:14px 16px 16px;background:var(--page2);border-radius:6px}#acct p{margin:0 0 10px;overflow-wrap:anywhere}#acct .row{margin:0;gap:10px 18px}
+#acct .st::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px;background:#b98a2e}#acct .st[data-s=saved]::before{background:var(--wine)}#acct .st[data-s=blocked]::before,#acct .st[data-s=offline]::before{background:#a81f14}
+#aForm{display:grid;gap:14px}#aForm p{margin:0}#aForm label{font-weight:700}#aForm label input{margin-top:5px;font-weight:500}#aForm .tick{display:flex;align-items:center;gap:10px;font-weight:500;min-height:32px;cursor:pointer}#aForm .tick input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--wine)}#aForm .row{justify-content:flex-start;gap:8px 20px}#aForm .main{min-height:48px}
+#aSay:empty{display:none}#aSay{padding:10px 14px;border-radius:5px;background:#ffd0c5}#aSay.good{background:#cfe6cf}button:disabled{opacity:.6;cursor:default}
+#welcome #wAcct{margin:12px 0 -10px}#wAcct .link{color:var(--wine);font-weight:700}
+
 /* the open book */
 #book{width:min(980px,calc(100% - 32px));height:fit-content;max-height:calc(100dvh - 32px);background:var(--cloth,#0c5a41);padding:12px;border-radius:8px;box-shadow:0 26px 70px rgba(0,0,0,.7);overflow:auto}
 #book[open]{animation:open .4s cubic-bezier(.2,.8,.3,1)}

@@ -258,7 +258,7 @@
   /* ---------- profile ---------- */
   const COLORS = [['#0c5a41', 'Emerald'], ['#1f4a5c', 'Blue'], ['#7d1f2b', 'Red'], ['#5a3170', 'Purple'], ['#a8492a', 'Orange'], ['#8a6414', 'Gold']];
   function drawMe() {
-    const p = store.profile, who = p.name || 'Guest';
+    const p = store.profile, who = p.name || (Lib.account.user ? 'My profile' : 'Guest');
     document.querySelectorAll('.me').forEach(e => { e.style.backgroundColor = p.color; e.style.backgroundImage = p.photo ? `url(${p.photo})` : 'none'; e.replaceChildren(p.photo ? '' : icon(p.icon)); });
     document.querySelector('.who').textContent = who; $('openMe').setAttribute('aria-label', `Your profile, ${who}`);
     $('name').textContent = document.title = store.name; $('uLib').placeholder = store.customName ? 'The Castle Library' : store.name;
@@ -275,10 +275,60 @@
   $('openMe').onclick = () => {
     const B = store.books, read = B.filter(b => b.status === 'read'), y = Lib.today().slice(0, 4), ty = store.log.filter(e => e.date.startsWith(y)), rated = B.filter(b => b.rating);
     $('stats').replaceChildren(...[[B.length, 'books in all'], [read.length, 'finished'], [ty.length, `finished in ${y}`], [rated.length ? (rated.reduce((a, b) => a + b.rating, 0) / rated.length).toFixed(1) : 'None', 'average rating']].map(([n, t]) => h('div', {}, h('dt', {}, t), h('dd', {}, n.toLocaleString()))));
-    $('uName').value = store.profile.name; $('uLib').value = store.customName; picks(); openD('me');
+    $('uName').value = store.profile.name; $('uLib').value = store.customName; picks(); drawAcct(); openD('me');
   };
+
+  /* ---------- account ---------- */
+  const acct = Lib.account, SAVED = { saving: 'Saving your changes', saved: 'Everything is saved to your account', offline: "Can't reach your account right now. Changes are kept in this browser and sent when it answers.", blocked: "Your account works, but Firebase won't let it save. Paste database-rules.json into the Realtime Database rules, then press Publish." };
+  function drawAcct() {
+    const u = acct.user, box = $('acct'), n = acct.strays(), key = [u?.uid, u ? acct.state : '', n].join(); $('wAcct').hidden = !!u;
+    $('safe').textContent = u ? 'Your library is saved to your account, with a copy in this browser.' : "Without an account, everything is saved only in this browser, and clearing the browser's site data erases it. Create an account or save a backup now and then.";
+    if (box.dataset.k === key) return; box.dataset.k = key;
+    if (!u) { box.replaceChildren(h('h3', {}, 'Account'), h('p', {}, 'Keep your library safe and open it on any phone or computer.'), h('div', { className: 'row start' }, h('button', { className: 'main', onclick: () => openSign('new') }, 'Create account'), h('button', { className: 'plain', onclick: () => openSign('in') }, 'Sign in'))); return; }
+    box.replaceChildren(h('h3', {}, 'Account'), h('p', {}, 'Signed in as ', h('b', {}, u.name)), h('p', { className: 'st', 'data-s': acct.state, role: 'status' }, SAVED[acct.state] || ''),
+      n > 0 && h('p', {}, `${plural(n, 'book')} saved in this browser before you signed in. `, h('button', { className: 'link', onclick: adopt }, 'Add to my account')) || '',
+      h('div', { className: 'row start' }, h('button', { className: 'plain', onclick: signOut }, 'Sign out'), h('button', { className: 'link', onclick: () => openSign('change') }, 'Change password'), h('button', { className: 'link', onclick: () => openSign('erase') }, 'Delete account')));
+  }
+  async function adopt() { const n = await acct.adopt(); drawAcct(); toast(`${plural(n, 'book')} added to your account`); Lib.fillCovers(hunt); }
+  async function signOut(e) { e.target.disabled = true; e.target.textContent = 'Signing out'; const left = await acct.signOut(); $('me').close(); if (room.ok) room.go('hall'); toast(left ? 'Signed out. Your last changes will be sent the next time you sign in here.' : 'Signed out'); }
+  const SIGN = {
+    new: { title: 'Create an account', go: 'Create account', wait: 'Creating your account', pass: 'Password, at least 6 characters', auto: 'new-password' },
+    in: { title: 'Sign in', go: 'Sign in', wait: 'Signing in', pass: 'Password', auto: 'current-password' },
+    change: { title: 'Change password', go: 'Change password', wait: 'Changing it', pass: 'Current password', auto: 'current-password' },
+    erase: { title: 'Delete account', go: 'Delete my account', wait: 'Deleting', pass: 'Password', auto: 'current-password' },
+  };
+  let how = 'new', signing = false;
+  function openSign(m) {
+    how = m; const s = SIGN[m], n = store.books.length, out = m === 'new' || m === 'in'; $('aH').textContent = s.title; $('aGo').textContent = s.go; $('aPassL').firstElementChild.textContent = s.pass; $('aPass').autocomplete = s.auto; $('aPass').minLength = m === 'new' ? 6 : 0;
+    $('aTabs').hidden = !out; $('aNew').setAttribute('aria-pressed', String(m === 'new')); $('aIn').setAttribute('aria-pressed', String(m === 'in'));
+    $('aUserL').hidden = !out; $('aUser').disabled = !out; $('aNextL').hidden = m !== 'change'; $('aNext').required = m === 'change'; $('aSay').textContent = ''; $('aSay').className = '';
+    $('aWhy').textContent = m === 'new' ? `${n ? `Your ${plural(n, 'book')} here will be saved to it. ` : ''}Write your password down, because a forgotten one can't be reset.` : m === 'erase' ? 'This deletes your account and its online copy for good. Your books stay in this browser.' : ''; $('aWhy').hidden = !$('aWhy').textContent;
+    $('aPass').value = $('aNext').value = ''; if (!$('sign').open) openD('sign'); (out && !$('aUser').value ? $('aUser') : $('aPass')).focus();
+  }
+  const say = (t, good) => { $('aSay').textContent = t; $('aSay').className = good ? 'good' : 'bad'; };
+  $('aNew').onclick = () => openSign('new'); $('aIn').onclick = $('wSign').onclick = () => openSign('in');
+  $('aShow').onchange = e => { $('aPass').type = $('aNext').type = e.target.checked ? 'text' : 'password'; };
+  $('sign').addEventListener('close', () => { $('aPass').value = $('aNext').value = ''; });
+  $('aForm').addEventListener('submit', async e => {
+    e.preventDefault(); if (signing) return; signing = true; const m = how, name = $('aUser').value.trim(), pass = $('aPass').value, s = SIGN[m], ctl = [...$('sign').querySelectorAll('.tabs button, #aGo')]; ctl.forEach(b => { b.disabled = true; }); $('aGo').textContent = s.wait; say('');
+    try {
+      let t;
+      if (m === 'new') { const r = await acct.create(name, pass); t = !r.ok ? '' : r.moved ? `Account created. ${plural(r.moved, 'book')} saved to it.` : 'Account created'; }
+      else if (m === 'in') { const r = await acct.signIn(name, pass); t = r.ok ? 'Signed in' : ''; }
+      else if (m === 'change') { await acct.changePassword(pass, $('aNext').value); t = 'Password changed'; }
+      else { await acct.erase(pass); t = 'Account deleted. Your books are still in this browser.'; }
+      $('sign').close(); drawMe(); drawAcct(); if (room.ok && (m === 'new' || m === 'in')) room.go('hall');
+      const n = m === 'in' ? acct.strays() : 0;
+      if (t === '') toast(acct.state === 'blocked' ? SAVED.blocked : "You're signed in, but your library couldn't be reached. It will keep trying."); else if (n) toast(`Signed in. ${plural(n, 'book')} from before ${n === 1 ? "isn't" : "aren't"} in your account.`, 'Add', adopt); else toast(t);
+      if (store.books.length) Lib.fillCovers(hunt); hunt();
+    } catch (x) { say(x.message); if (!x.code) console.error(x); }
+    signing = false; ctl.forEach(b => { b.disabled = false; }); $('aGo').textContent = SIGN[how].go;
+  });
+  acct.onChange(() => { drawMe(); drawAcct(); });
+  acct.onEnd(() => { toast('Your sign-in ran out. Sign in again to open your library.', 'Sign in', () => openSign('in')); });
+
   $('mSky').value = 'clock'; try { const v = localStorage.getItem('castle-sky'); if (v) { Lib.outside.mode = v; $('mSky').value = v; } } catch (e) { /* private window */ }
-  $('mSky').onchange = e => { Lib.outside.mode = e.target.value; Lib.outside.apply(); if (room.ok) signs(room.shelf()); try { localStorage.setItem('castle-sky', e.target.value); } catch (x) { /* private window */ } };
+  $('mSky').onchange = e => { store.set('sky', e.target.value); Lib.outside.mode = e.target.value; Lib.outside.apply(); if (room.ok) signs(room.shelf()); try { localStorage.setItem('castle-sky', e.target.value); } catch (x) { /* private window */ } };
 
   /* ---------- version ---------- */
   const V = Lib.VERSION; let state = { key: 'checking' };
@@ -324,8 +374,14 @@
   const flip = (id, v) => { $(id).setAttribute('aria-pressed', String(v)); $(id).querySelector('em').textContent = v ? 'On' : 'Off'; };
   try { if (localStorage.getItem('castle-fast')) { room.fast = true; flip('mFast', true); } } catch (e) { /* private window */ }
   try { if (localStorage.getItem('castle-covers')) { room.spines = false; flip('mCovers', true); } } catch (e) { /* private window */ }
-  $('mCovers').onclick = () => { const v = room.spines; if (room.ok) room.setSpines(!v); else room.spines = !v; flip('mCovers', v); try { v ? localStorage.setItem('castle-covers', '1') : localStorage.removeItem('castle-covers'); } catch (e) { /* private window */ } };
+  $('mCovers').onclick = () => { const v = room.spines; if (room.ok) room.setSpines(!v); else room.spines = !v; flip('mCovers', v); store.set('covers', v ? 'on' : 'off'); try { v ? localStorage.setItem('castle-covers', '1') : localStorage.removeItem('castle-covers'); } catch (e) { /* private window */ } };
   $('mFast').onclick = () => { const v = $('mFast').getAttribute('aria-pressed') !== 'true'; if (room.ok) room.setFast(v); flip('mFast', v); try { v ? localStorage.setItem('castle-fast', '1') : localStorage.removeItem('castle-fast'); } catch (e) { /* private window */ } };
+  // Settings that follow her account. Fire sound and the simpler picture stay with each device.
+  function useSettings() {
+    const { sky, covers } = store.settings;
+    if (sky && sky !== $('mSky').value) { $('mSky').value = sky; $('mSky').onchange({ target: { value: sky } }); }
+    if (covers && covers !== ($('mCovers').getAttribute('aria-pressed') === 'true' ? 'on' : 'off')) $('mCovers').onclick();
+  }
   // A crackling fire, made from noise
   let audio = null;
   $('mSound').onclick = () => {
@@ -344,21 +400,23 @@
   addEventListener('keydown', e => { if (e.key === '/' && !anyOpen()) { e.preventDefault(); openSearch(); } if (e.key === 'Escape' && !anyOpen() && room.ok) room.go('hall'); });
 
   /* ---------- begin ---------- */
-  store.onChange(ok => { room.layout(store.books); drawPlaces(); remind(); welcome(); if (!ok) toast("This browser isn't saving. Turn off private browsing, or save a backup."); });
+  acct.begin(); drawAcct();
+  if (!acct.user) { if (!store.settings.sky && $('mSky').value !== 'clock') store.set('sky', $('mSky').value); if (!store.settings.covers && $('mCovers').getAttribute('aria-pressed') === 'true') store.set('covers', 'on'); } let sign = store.name; const resign = () => { if (store.name !== sign) { sign = store.name; room.rename(); } }; acct.onChange(resign);
+  store.onChange(ok => { room.layout(store.books); drawMe(); resign(); useSettings(); drawPlaces(); remind(); welcome(); if (!ok) toast("This browser isn't saving. Turn off private browsing, or save a backup."); });
   const spines = [['#7d1f2b', 92], ['#1f4a5c', 104], ['#b98a2e', 84], ['#2f5a3a', 98], ['#4b2a5e', 106], ['#a8492a', 88], ['#22335f', 100], ['#8c3b46', 82], ['#176661', 95], ['#6d2a4f', 103]].map(([c, t]) => { const u = document.createElement('u'); u.style.cssText = `background-color:${c};height:${t}px`; return u; });
   document.querySelector('.stack').append(...spines);
   let shelved = 0, due = 0; const drip = setInterval(() => { if (shelved < due) spines[shelved++].classList.add('in'); }, 70);
   const step = (f, text) => { due = Math.round(f * spines.length); $('loadText').textContent = text; };
   const pause = ms => new Promise(r => setTimeout(r, ms)), t0 = performance.now();
   (async () => {
-    store.load(); drawMe(); step(.1, 'Finding the keys');
+    drawMe(); step(.1, 'Finding the keys');
     try { await Promise.all(['600 40px "Grenze Gotisch"', '700 40px Alegreya', '500 40px "Alegreya Sans"', '700 40px "Alegreya Sans"'].map(f => document.fonts.load(f))); } catch (e) { /* falls back to Georgia */ }
     let ok = false; try { ok = await room.start($('room'), step); } catch (e) { console.error(e); } if (!ok) room.ok = false;
     step(1, 'Come in'); await pause(Math.max(500, 1500 - (performance.now() - t0))); while (shelved < spines.length) await pause(60); await pause(350); clearInterval(drip);
-    drawPlaces(); welcome(); remind(); $('stepOut').hidden = !room.ok; if (room.ok) room.run();
+    drawPlaces(); welcome(); remind(); $('stepOut').hidden = !room.ok; if (room.ok) room.run(); useSettings();
     $('loader').classList.add('open'); await pause(matchMedia('(prefers-reduced-motion: reduce)').matches ? 50 : 1050); $('loader').classList.add('gone'); setTimeout(() => { $('loader').hidden = true; }, 500);
     if (!room.ok) { $('room').hidden = true; if (store.books.length) openList(); toast("This device can't draw the 3D room, so your books are shown as a list."); }
     navigator.storage?.persist?.().catch(() => {});
-    if (store.books.length) Lib.fillCovers(hunt); hunt(); checkVersion();
+    if (store.books.length) Lib.fillCovers(hunt); hunt(); checkVersion(); if (acct.user) acct.sync(true);
   })();
 })();

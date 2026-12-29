@@ -1,4 +1,4 @@
-/* Her books: loading, saving, adding, merging. Everything lives in this browser. */
+/* Her books: loading, saving, adding, merging. Saved in this browser, and online too when she has an account (account.js). */
 window.Lib = window.Lib || {};
 (() => {
   const KEY = 'castle-library-v1';
@@ -11,18 +11,22 @@ window.Lib = window.Lib || {};
   };
 
   const str = v => (v == null ? '' : String(v));
-  const blank = () => ({ name: '', stackName: '', profile: { name: '', icon: 'crown', color: '#0c5a41', photo: '' }, goals: {}, books: [] });
+  const blank = () => ({ name: '', stackName: '', profile: { name: '', icon: 'crown', color: '#0c5a41', photo: '' }, goals: {}, settings: {}, books: [] });
+  const cleanSettings = s => ({ ...(['clock', 'day', 'dusk', 'night'].includes(s?.sky) ? { sky: s.sky } : {}), ...(['on', 'off'].includes(s?.covers) ? { covers: s.covers } : {}) });
   const cleanGoals = g => Object.fromEntries(Object.entries(g && typeof g === 'object' ? g : {}).filter(([y, n]) => /^\d{4}$/.test(y) && +n > 0).map(([y, n]) => [y, Math.min(9999, Math.round(+n))]));
   const cleanProfile = p => ({ name: str(p?.name).trim().slice(0, 24), icon: /^[a-z]+$/.test(str(p?.icon)) ? p.icon : 'crown', color: /^#[0-9a-f]{6}$/i.test(str(p?.color)) ? p.color : '#0c5a41', photo: /^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(str(p?.photo)) ? p.photo : '' });
   let data = blank();
-  const listeners = [];
+  const listeners = [], savers = [];
+  let who = ''; // whose library is open: '' is this browser's own, otherwise an account
+  let mark = {}, rev = 0; // what the online copy looked like last time, as fingerprints
+  const keyFor = id => (id ? `${KEY}:${id}` : KEY);
 
   const num = v => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
 
   // Makes any saved, imported or searched book safe and complete.
   function clean(b) {
     return {
-      id: str(b.id) || 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+      id: str(b.id).replace(/[^\w-]/g, '') || 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
       title: str(b.title).trim() || 'Untitled',
       author: str(b.author).trim(),
       series: str(b.series),
@@ -43,6 +47,15 @@ window.Lib = window.Lib || {};
     };
   }
 
+  const read = raw => ({ name: str(raw.name) === 'The Castle Library' ? '' : str(raw.name), profile: cleanProfile(raw.profile?.name || raw.profile?.photo ? raw.profile : { ...raw.profile, color: raw.profile?.color === '#7d1f2b' ? '' : raw.profile?.color }), stackName: str(raw.stackName).slice(0, 18), goals: cleanGoals(raw.goals), settings: cleanSettings(raw.settings), books: raw.books.map(clean) });
+
+  // The library as small sheets of details, with the empty ones left out
+  const lean = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v && !(Array.isArray(v) && !v.length)));
+  const sheets = d => { const s = { info: lean({ name: d.name, stackName: d.stackName }), profile: lean(d.profile), goals: lean(d.goals), settings: lean(d.settings) }; d.books.forEach(b => { const { id, ...rest } = b; s['books/' + id] = lean(rest); }); return s; };
+  // A short fingerprint, so remembering the online copy takes little room
+  const print = v => { if (v === undefined) return undefined; const t = JSON.stringify(v); let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return ((a ^ b >>> 15) >>> 0).toString(36) + ((b ^ a >>> 13) >>> 0).toString(36); };
+  const prints = s => Object.fromEntries(Object.entries(s).map(([k, o]) => [k, Object.fromEntries(Object.entries(o).map(([f, v]) => [f, print(v)]))]));
+
   Lib.today = () => {
     const d = new Date(), p = n => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
@@ -61,20 +74,59 @@ window.Lib = window.Lib || {};
     get name() { const n = data.profile.name; return data.name || (n ? `${n}'${/s$/i.test(n) ? '' : 's'} Library` : 'The Castle Library'); },
     get customName() { return data.name; },
     get profile() { return data.profile; },
+    get settings() { return data.settings; },
+    set(k, v) { data.settings = cleanSettings({ ...data.settings, [k]: v }); return this.save(true); },
     setProfile(p, libName) { data.profile = cleanProfile(p); data.name = str(libName).trim().slice(0, 40); return this.save(true); },
 
-    load() {
+    // Opens the library of one account, or this browser's own. With text, that library is used instead of the saved one.
+    use(id, text) {
+      who = id; data = blank(); mark = {}; rev = 0;
       try {
-        const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
-        if (raw && Array.isArray(raw.books)) data = { name: str(raw.name) === 'The Castle Library' ? '' : str(raw.name), profile: cleanProfile(raw.profile?.name || raw.profile?.photo ? raw.profile : { ...raw.profile, color: raw.profile?.color === '#7d1f2b' ? '' : raw.profile?.color }), stackName: str(raw.stackName).slice(0, 18), goals: cleanGoals(raw.goals), books: raw.books.map(clean) };
-
+        const raw = JSON.parse(text || localStorage.getItem(keyFor(id)) || 'null');
+        if (raw && Array.isArray(raw.books)) { data = read(raw); if (id && !text && raw.online) { mark = raw.online.mark || {}; rev = raw.online.rev || 0; } }
       } catch (e) { console.warn('Could not read saved books', e); }
+      if (text) this.keep(); listeners.forEach(f => f(true));
     },
+    keep() { try { localStorage.setItem(keyFor(who), JSON.stringify(who ? { ...data, online: { mark, rev } } : data)); return true; } catch (e) { return false; } },
     save(quiet) {
-      let ok = true;
-      try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { ok = false; }
+      const ok = this.keep();
       if (!quiet) listeners.forEach(f => f(ok));
-      return ok;
+      savers.forEach(f => f()); return ok;
+    },
+    onSave(f) { savers.push(f); },
+    forget(id) { try { localStorage.removeItem(keyFor(id)); } catch (e) { /* private window */ } },
+    guestText() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } },
+    guestBooks() { try { const raw = JSON.parse(this.guestText() || 'null'); return Array.isArray(raw?.books) ? raw.books.map(clean) : []; } catch (e) { return []; } },
+
+    /* The online copy. Every detail is compared three ways: here, online, and how it was when they last matched. */
+    get rev() { return rev; },
+    changes() {
+      const now = sheets(data), patch = {}; let any = false;
+      for (const k of new Set([...Object.keys(now), ...Object.keys(mark)])) {
+        if (k.startsWith('books/') && !now[k]) { patch[k] = null; any = true; continue; }
+        const a = now[k] || {}, b = mark[k] || {};
+        for (const f of new Set([...Object.keys(a), ...Object.keys(b)])) if (print(a[f]) !== b[f]) { patch[`${k}/${f}`] = a[f] ?? null; any = true; }
+      }
+      return any ? { patch, mark: prints(now) } : null;
+    },
+    sent(m) { mark = m; rev++; this.keep(); },
+    take(there) {
+      if (!there) mark = {}; // nothing online yet: everything here counts as new
+      const now = sheets(data), online = sheets(read({ ...there?.info, profile: there?.profile, goals: there?.goals, settings: there?.settings, books: Object.entries(there?.books || {}).filter(([, b]) => b?.title).map(([id, b]) => ({ ...b, id })) }));
+      const before = JSON.stringify(now), mix = k => {
+        const a = now[k] || {}, o = online[k] || {}, m = mark[k], out = {};
+        for (const f of new Set([...Object.keys(a), ...Object.keys(o)])) { const v = !m ? o[f] ?? a[f] : print(a[f]) === m[f] ? o[f] : a[f]; if (v !== undefined) out[f] = v; }
+        return out;
+      };
+      const next = read({ ...(there ? { ...mix('info'), profile: mix('profile'), goals: mix('goals'), settings: mix('settings') } : data), books: [] });
+      next.books = data.books.filter(b => {
+        const k = 'books/' + b.id, was = mark[k], same = was && [...new Set([...Object.keys(was), ...Object.keys(now[k])])].every(f => print(now[k][f]) === was[f]);
+        if (!online[k]) return !same; // taken off the shelf on another device, unless it was changed here since
+        Object.assign(b, clean({ ...mix(k), id: b.id })); return true; // same object, so an open list keeps working
+      });
+      for (const k of Object.keys(online)) if (k.startsWith('books/') && !now[k] && !mark[k]) next.books.push(clean({ ...online[k], id: k.slice(6) }));
+      data = next; mark = there ? prints(online) : {}; rev = there?.rev || 0; this.keep();
+      if (JSON.stringify(sheets(data)) !== before) listeners.forEach(f => f(true));
     },
     onChange(f) { listeners.push(f); },
 
@@ -121,6 +173,7 @@ window.Lib = window.Lib || {};
       if (!raw || !Array.isArray(raw.books)) throw new Error('not a backup');
       if (!data.stackName) data.stackName = str(raw.stackName).slice(0, 18);
       data.goals = { ...cleanGoals(raw.goals), ...data.goals };
+      data.settings = { ...cleanSettings(raw.settings), ...data.settings };
       if (!data.profile.name && raw.profile) data.profile = cleanProfile(raw.profile);
       if (!data.name && raw.name && raw.name !== 'The Castle Library') data.name = str(raw.name).slice(0, 40);
       return this.merge(raw.books);

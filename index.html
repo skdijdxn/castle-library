@@ -52,6 +52,7 @@
     <button id="wPaste"><span class="ic" data-i="list"></span><b>I have a list</b><span>Paste or type your titles</span></button>
     <button id="wFind"><span class="ic" data-i="search"></span><b>One at a time</b><span>Search for a book and add it</span></button>
   </div>
+  <p id="wAcct">Already have an account? <button class="link" id="wSign">Sign in</button></p>
 </section>
 
 <div id="toast" role="status" aria-live="polite"></div>
@@ -131,6 +132,7 @@
     <input type="file" id="uPhoto" accept="image/*" hidden>
     <label for="uLib">Library name</label><input id="uLib" maxlength="40" autocomplete="off">
   </form>
+  <section id="acct" aria-label="Account"></section>
   <dl id="stats"></dl>
   <h3>Settings</h3>
   <div class="opts">
@@ -143,12 +145,27 @@
     <button id="mVer"><b>Version</b><span>See if this is the newest one</span></button>
     <input type="file" id="mFile" accept=".json,application/json" hidden>
   </div>
-  <p class="note">There's no account or password. Everything is saved in this browser on this device, and clearing the browser's site data erases it, so save a backup now and then. Book search and covers come from Open Library and Google Books, with a backup image service (wsrv.nl) if covers won't load.</p>
+  <p class="note"><span id="safe"></span> Book search and covers come from Open Library and Google Books, with a backup image service (wsrv.nl) if covers won't load.</p>
+</dialog>
+
+<dialog id="sign" class="sheet small" aria-labelledby="aH">
+  <div class="bar"><h2 id="aH">Your account</h2><button class="close">Close</button></div>
+  <div class="tabs" id="aTabs" role="group" aria-label="New or returning"><button id="aNew" type="button">Create account</button><button id="aIn" type="button">Sign in</button></div>
+  <form id="aForm">
+    <p id="aWhy"></p>
+    <label id="aUserL">Username<input id="aUser" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label id="aPassL"><span></span><input id="aPass" name="password" type="password" required></label>
+    <label id="aNextL">New password<input id="aNext" type="password" autocomplete="new-password" minlength="6"></label>
+    <label class="tick"><input type="checkbox" id="aShow">Show password</label>
+    <p id="aSay" role="alert"></p>
+    <div class="row"><button class="main" id="aGo"></button></div>
+  </form>
 </dialog>
 
 <script src="js/three.min.js"></script>
 <script src="js/version.js"></script>
 <script src="js/store.js"></script>
+<script src="js/account.js"></script>
 <script src="js/goodreads.js"></script>
 <script src="js/search.js"></script>
 <script src="js/textures.js"></script>
